@@ -70,11 +70,38 @@ fun DrawScope.drawWorld(g: Game) {
             '#' -> drawGround(g, r, c, x, y, ts)
             '=' -> drawPlank(x, y, ts)
             '^' -> drawSpikes(x, y, ts)
-            'C' -> if ((r * g.level.width + c) !in g.takenCoins) drawCoin(x, y, ts, g.time, c)
-            'K' -> drawLantern(x, y, ts, (r * g.level.width + c) in g.litCheckpoints, g.time)
+            'C' -> if (g.key(r, c) !in g.takenCoins) drawCoin(x, y, ts, g.time, c)
+            'K' -> drawLantern(x, y, ts, g.key(r, c) in g.litCheckpoints, g.time)
             'F' -> drawGate(x, y, ts)
+            'H' -> if (g.key(r, c) !in g.takenHearts) drawHeart(x + ts / 2, y + ts / 2 + sin(g.time * 3f) * ts * 0.06f, ts * 0.3f)
+            'A' -> {
+                val l = g.launchers.firstOrNull { it.r == r && it.c == c }
+                drawLauncher(x, y, ts, l?.warn ?: 0f, l?.aim ?: -1f)
+            }
+            'X' -> if (!g.isBroken(r, c)) {
+                val shake = (g.crumbleT[g.key(r, c)] ?: 0f)
+                val dx = if (shake > 0f) sin(g.time * 70f) * ts * 0.04f else 0f
+                drawCrumble(g, r, c, x + dx, y, ts, shake)
+            }
+            'O' -> drawTrapdoor(g, r, c, x, y, ts, g.isBroken(r, c))
         }
     }
+
+    // Balok berduri jatuh
+    for (d in g.droppers) {
+        if (d.state == 4) continue
+        val dx = if (d.state == 1) sin(g.time * 60f) * ts * 0.06f else 0f
+        drawDropper(d.c * ts - cam + dx, d.y * ts, ts, d.state, d.r * ts)
+    }
+
+    // Musuh
+    for (e in g.enemies) if (e.alive) drawEnemy(e, ts, cam, g.time)
+
+    // Panah
+    for (a in g.arrows) drawArrow(a.x * ts - cam, a.y * ts, ts, if (a.vx > 0f) 1f else -1f)
+
+    // Shuriken
+    for (s in g.shurikens) drawShuriken(s.x * ts - cam, s.y * ts, ts * 0.17f, s.spin)
 
     // Ninja
     drawPlayer(g, ts, cam)
@@ -248,13 +275,15 @@ fun DrawScope.drawPlayer(g: Game, ts: Float, cam: Float) {
         alpha = (1f - g.deadT / 0.5f).coerceIn(0f, 1f)
         drop = g.deadT * ts * 0.6f
         if (alpha <= 0f) return
+    } else if (g.invT > 0f && (g.time * 14f).toInt() % 2 == 0) {
+        alpha = 0.25f
     }
     // Bayangan di tanah
     if (g.onGround) {
         drawOval(Color(0x44000000), Offset(fx - ts * 0.35f, fy - ts * 0.05f), Size(ts * 0.7f, ts * 0.1f))
     }
 
-    val pose = when {
+    val basePose = when {
         g.dead -> Pose(0.3f, 0.8f, -0.4f, 0.6f, 2.6f, -2.4f, -0.2f, 0.2f)
         !g.onGround && g.vy < 0f -> Pose(1.0f, 1.6f, -0.35f, 0.5f, 2.3f, -0.9f, 0.15f, 1f)
         !g.onGround -> Pose(0.45f, 0.7f, -0.55f, 0.35f, 2.5f, -2.3f, 0f, 1f)
@@ -272,6 +301,12 @@ fun DrawScope.drawPlayer(g: Game, ts: Float, cam: Float) {
             Pose(0.1f, 0.06f, -0.1f, 0.06f, 0.2f + b, -0.12f - b, 0.02f, 0.15f)
         }
     }
+
+    // Pose lempar shuriken: tangan depan lurus ke depan
+    val pose = if (g.throwT > 0f && !g.dead) Pose(
+        basePose.leg1, basePose.bend1, basePose.leg2, basePose.bend2,
+        1.75f, basePose.arm2, basePose.lean, basePose.wind
+    ) else basePose
 
     val unit = ts
     if (g.flipT > 0f) {
@@ -378,7 +413,7 @@ fun DrawScope.drawNinja(fx: Float, fy: Float, u: Float, f: Float, p: Pose, time:
 //  TOMBOL DI LAYAR
 // =====================================================================
 
-class Controls(val left: Rect, val right: Rect, val jump: Rect)
+class Controls(val left: Rect, val right: Rect, val jump: Rect, val attack: Rect)
 
 fun controlsLayout(w: Float, h: Float, scale: Float, jumpLeft: Boolean): Controls {
     val r = h * 0.1f * scale
@@ -387,10 +422,13 @@ fun controlsLayout(w: Float, h: Float, scale: Float, jumpLeft: Boolean): Control
     var lx = m + r
     var rx = m + r * 3.5f
     var jx = w - m - r * 1.25f
+    var ax = jx - r * 2.7f
+    var ay = y - r * 0.1f
     if (jumpLeft) {
         lx = w - lx
         rx = w - rx
         jx = w - jx
+        ax = w - ax
         val t = lx
         lx = rx
         rx = t
@@ -398,7 +436,8 @@ fun controlsLayout(w: Float, h: Float, scale: Float, jumpLeft: Boolean): Control
     return Controls(
         left = Rect(Offset(lx, y), r),
         right = Rect(Offset(rx, y), r),
-        jump = Rect(Offset(jx, y - r * 0.25f), r * 1.25f)
+        jump = Rect(Offset(jx, y - r * 0.25f), r * 1.25f),
+        attack = Rect(Offset(ax, ay), r * 0.95f)
     )
 }
 
@@ -443,5 +482,204 @@ fun DrawScope.drawControls(c: Controls, alpha: Float, input: Input?) {
             lineTo(o.x + r * 0.35f, o.y + r * 0.42f)
         }
         drawPath(chev2, iconColor.copy(alpha = iconColor.alpha * 0.5f), style = Stroke(width = r * 0.1f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+    pad(c.attack, input?.attackHeld == true) { o, r ->
+        drawShuriken(o.x, o.y, r * 0.5f, 0.4f, iconColor)
+    }
+}
+
+// =====================================================================
+//  JEBAKAN, MUSUH, SENJATA
+// =====================================================================
+
+fun DrawScope.drawHeart(cx: Float, cy: Float, r: Float) {
+    val red = Color(0xFFE11D48)
+    drawCircle(red, radius = r * 0.55f, center = Offset(cx - r * 0.45f, cy - r * 0.2f))
+    drawCircle(red, radius = r * 0.55f, center = Offset(cx + r * 0.45f, cy - r * 0.2f))
+    val tri = Path().apply {
+        moveTo(cx - r * 0.98f, cy - r * 0.05f)
+        lineTo(cx + r * 0.98f, cy - r * 0.05f)
+        lineTo(cx, cy + r * 0.95f)
+        close()
+    }
+    drawPath(tri, red)
+    drawCircle(Color(0x88FFFFFF), radius = r * 0.15f, center = Offset(cx - r * 0.5f, cy - r * 0.35f))
+}
+
+fun DrawScope.drawLauncher(x: Float, y: Float, ts: Float, warn: Float, aim: Float) {
+    drawRoundRect(Color(0xFF1C1C24), Offset(x, y), Size(ts, ts), CornerRadius(ts * 0.12f))
+    drawRoundRect(INK, Offset(x + ts * 0.06f, y + ts * 0.06f), Size(ts * 0.88f, ts * 0.88f), CornerRadius(ts * 0.1f))
+    // Muka seram di batu
+    drawLine(Color(0xFF2A2A34), Offset(x + ts * 0.2f, y + ts * 0.3f), Offset(x + ts * 0.4f, y + ts * 0.36f), strokeWidth = ts * 0.05f)
+    drawLine(Color(0xFF2A2A34), Offset(x + ts * 0.8f, y + ts * 0.3f), Offset(x + ts * 0.6f, y + ts * 0.36f), strokeWidth = ts * 0.05f)
+    val holeX = if (aim < 0f) x + ts * 0.12f else x + ts * 0.88f
+    val glow = if (warn > 0f) Color(0xFFFF3B3B) else Color(0xFF3A1010)
+    if (warn > 0f) drawCircle(Color(0x66FF3B3B), radius = ts * 0.3f, center = Offset(holeX, y + ts * 0.5f))
+    drawCircle(glow, radius = ts * 0.12f, center = Offset(holeX, y + ts * 0.5f))
+}
+
+fun DrawScope.drawCrumble(g: Game, r: Int, c: Int, x: Float, y: Float, ts: Float, shake: Float) {
+    drawGround(g, r, c, x, y, ts)
+    // Retakan tipis (makin jelas pas diinjek)
+    val a = 0.18f + shake * 2f
+    val crack = Color(0xFF6B4A2B).copy(alpha = a.coerceIn(0f, 1f))
+    val p = Path().apply {
+        moveTo(x + ts * 0.2f, y + ts * 0.05f)
+        lineTo(x + ts * 0.35f, y + ts * 0.3f)
+        lineTo(x + ts * 0.28f, y + ts * 0.5f)
+        moveTo(x + ts * 0.7f, y + ts * 0.05f)
+        lineTo(x + ts * 0.6f, y + ts * 0.35f)
+        lineTo(x + ts * 0.75f, y + ts * 0.6f)
+    }
+    drawPath(p, crack, style = Stroke(width = ts * 0.03f))
+}
+
+fun DrawScope.drawTrapdoor(g: Game, r: Int, c: Int, x: Float, y: Float, ts: Float, open: Boolean) {
+    if (!open) {
+        // Ketutup: kelihatan kayak tanah biasa (licik!)
+        drawGround(g, r, c, x, y, ts)
+        drawLine(Color(0x22FFFFFF), Offset(x + ts * 0.5f, y + ts * 0.08f), Offset(x + ts * 0.5f, y + ts * 0.3f), strokeWidth = ts * 0.015f)
+    } else {
+        // Kebuka: dua daun pintu ngegantung ke bawah
+        drawRect(INK, Offset(x, y), Size(ts * 0.1f, ts * 0.9f))
+        drawRect(INK, Offset(x + ts * 0.9f, y), Size(ts * 0.1f, ts * 0.9f))
+    }
+}
+
+fun DrawScope.drawDropper(x: Float, y: Float, ts: Float, state: Int, hangY: Float) {
+    // Tali dari atas
+    if (state <= 1) {
+        drawLine(INK, Offset(x + ts * 0.5f, 0f), Offset(x + ts * 0.5f, y + ts * 0.1f), strokeWidth = ts * 0.05f)
+    } else {
+        drawLine(INK, Offset(x + ts * 0.5f, 0f), Offset(x + ts * 0.5f, hangY - ts * 0.2f), strokeWidth = ts * 0.05f)
+    }
+    // Balok kayu
+    drawRoundRect(INK, Offset(x + ts * 0.05f, y + ts * 0.08f), Size(ts * 0.9f, ts * 0.5f), CornerRadius(ts * 0.08f))
+    drawLine(Color(0x33FFFFFF), Offset(x + ts * 0.15f, y + ts * 0.25f), Offset(x + ts * 0.85f, y + ts * 0.25f), strokeWidth = ts * 0.02f)
+    // Duri di bawah balok
+    for (i in 0 until 4) {
+        val sx = x + ts * 0.08f + i * ts * 0.21f
+        val spike = Path().apply {
+            moveTo(sx, y + ts * 0.56f)
+            lineTo(sx + ts * 0.105f, y + ts * 0.98f)
+            lineTo(sx + ts * 0.21f, y + ts * 0.56f)
+            close()
+        }
+        drawPath(spike, INK)
+    }
+}
+
+fun DrawScope.drawArrow(x: Float, y: Float, ts: Float, dir: Float) {
+    val tail = x - dir * ts * 0.45f
+    val tip = x + dir * ts * 0.35f
+    drawLine(INK, Offset(tail, y), Offset(tip, y), strokeWidth = ts * 0.05f, cap = StrokeCap.Round)
+    val head = Path().apply {
+        moveTo(tip + dir * ts * 0.14f, y)
+        lineTo(tip - dir * ts * 0.02f, y - ts * 0.08f)
+        lineTo(tip - dir * ts * 0.02f, y + ts * 0.08f)
+        close()
+    }
+    drawPath(head, INK)
+    drawLine(SCARF, Offset(tail, y), Offset(tail - dir * ts * 0.12f, y - ts * 0.08f), strokeWidth = ts * 0.035f)
+    drawLine(SCARF, Offset(tail, y), Offset(tail - dir * ts * 0.12f, y + ts * 0.08f), strokeWidth = ts * 0.035f)
+}
+
+fun DrawScope.drawShuriken(cx: Float, cy: Float, r: Float, spin: Float, color: Color = INK) {
+    rotate(spin * 57.3f, Offset(cx, cy)) {
+        val p = Path().apply {
+            moveTo(cx, cy - r)
+            quadraticBezierTo(cx + r * 0.15f, cy - r * 0.15f, cx + r, cy)
+            quadraticBezierTo(cx + r * 0.15f, cy + r * 0.15f, cx, cy + r)
+            quadraticBezierTo(cx - r * 0.15f, cy + r * 0.15f, cx - r, cy)
+            quadraticBezierTo(cx - r * 0.15f, cy - r * 0.15f, cx, cy - r)
+            close()
+        }
+        drawPath(p, color)
+        drawCircle(Color(0xFFFDE68A).copy(alpha = color.alpha), radius = r * 0.2f, center = Offset(cx, cy))
+    }
+}
+
+fun DrawScope.drawEnemy(e: Enemy, ts: Float, cam: Float, time: Float) {
+    val fx = e.x * ts - cam
+    val fy = e.footY * ts
+    val u = ts * 1.05f
+    val f = e.facing
+    val ink = if (e.hitFlash > 0f) Color(0xFF6B1D1D) else INK
+
+    fun pt(x: Float, y: Float) = Offset(fx + x * f * u, fy + y * u)
+    fun dir(a: Float) = Offset(sin(a), cos(a))
+    fun limb(start: Offset, a: Float, bend: Float, len: Float, width: Float) {
+        val knee = start + dir(a) * len
+        val end = knee + dir(a - bend) * len
+        val path = Path().apply {
+            val s = pt(start.x, start.y)
+            val k = pt(knee.x, knee.y)
+            val en = pt(end.x, end.y)
+            moveTo(s.x, s.y)
+            lineTo(k.x, k.y)
+            lineTo(en.x, en.y)
+        }
+        drawPath(path, ink, style = Stroke(width = width * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+
+    drawOval(Color(0x44000000), Offset(fx - ts * 0.35f, fy - ts * 0.05f), Size(ts * 0.7f, ts * 0.1f))
+
+    val moving = e.state == 0 || e.state == 1
+    val s = if (moving) sin(e.walk) else 0f
+    val hip = Offset(0f, -0.42f)
+    val neck = Offset(0.05f, -0.84f)
+    val shoulder = neck + Offset(0f, 0.08f)
+
+    // Pedang: posisi tergantung serangan
+    val swordAngle = when (e.state) {
+        2 -> 3.0f                     // diangkat ke atas (ancang-ancang)
+        3 -> 1.3f                     // tebasan ke depan
+        else -> 2.2f
+    }
+    val hand = shoulder + dir(swordAngle - 0.4f) * 0.32f
+    val tip = hand + dir(swordAngle) * 0.62f
+
+    limb(hip, -0.7f * s, 0.3f + 0.5f * max(0f, s), 0.22f, 0.13f)
+    // Badan lebih gede dari ninja
+    drawLine(ink, pt(hip.x, hip.y), pt(neck.x, neck.y + 0.04f), strokeWidth = u * 0.34f, cap = StrokeCap.Round)
+    limb(hip, 0.7f * s, 0.3f + 0.5f * max(0f, -s), 0.22f, 0.13f)
+    // Tangan + pedang
+    val hp = pt(hand.x, hand.y)
+    drawLine(ink, pt(shoulder.x, shoulder.y), hp, strokeWidth = u * 0.1f, cap = StrokeCap.Round)
+    drawLine(ink, hp, pt(tip.x, tip.y), strokeWidth = u * 0.045f, cap = StrokeCap.Round)
+    if (e.state == 3) {
+        // Jejak tebasan
+        drawArc(
+            Color(0x88FFFFFF),
+            startAngle = if (f > 0f) -70f else 110f, sweepAngle = 140f, useCenter = false,
+            topLeft = Offset(fx - u * 0.9f, fy - u * 1.6f), size = Size(u * 1.8f, u * 1.6f),
+            style = Stroke(width = u * 0.06f)
+        )
+    }
+
+    // Kepala + caping (topi bambu)
+    val head = neck + Offset(0.03f, -0.16f)
+    val hc = pt(head.x, head.y)
+    drawCircle(ink, radius = u * 0.15f, center = hc)
+    val hat = Path().apply {
+        val l = pt(head.x - 0.4f, head.y - 0.02f)
+        val r = pt(head.x + 0.4f, head.y - 0.02f)
+        val t = pt(head.x, head.y - 0.3f)
+        moveTo(l.x, l.y)
+        lineTo(t.x, t.y)
+        lineTo(r.x, r.y)
+        close()
+    }
+    drawPath(hat, ink)
+
+    // Mata merah (lebih terang pas mau nyerang)
+    val eyeC = if (e.state == 2 || e.state == 3) Color(0xFFFF2D2D) else Color(0xFFB91C1C)
+    val eye = pt(head.x + 0.08f, head.y + 0.03f)
+    drawCircle(eyeC, radius = u * 0.035f, center = eye)
+    if (e.state == 2) drawCircle(Color(0x55FF2D2D), radius = u * 0.12f, center = eye)
+
+    // Sisa nyawa musuh
+    if (e.hp < 2) {
+        drawCircle(Color(0xFFE11D48), radius = u * 0.04f, center = pt(0f, -1.45f + sin(time * 4f) * 0.02f))
     }
 }
