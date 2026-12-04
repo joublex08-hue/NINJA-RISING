@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { MENU, SETTINGS, PLAYING, PAUSED, WIN }
+enum class Screen { MENU, SETTINGS, PLAYING, PAUSED, WIN, GAMEOVER }
 
 val TITLE_SHADOW = Shadow(Color(0xAA000000), Offset(3f, 4f), 6f)
 
@@ -158,10 +158,15 @@ fun NinjaApp() {
             g.update(dt, input, viewW)
             for (e in g.events) {
                 sfx(e)
-                if (e == "die") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (e == "die" || e == "hurt") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             g.events.clear()
             tick++
+            if (g.gameOver && g.deadT > 0.8f) {
+                input.clear()
+                screen = Screen.GAMEOVER
+                break
+            }
             if (g.finished) {
                 lastStars = g.stars()
                 val key = "stars_${g.levelIndex}"
@@ -207,15 +212,18 @@ fun NinjaApp() {
                                 val l = c.left.inflate(c.left.width * 0.15f)
                                 val r = c.right.inflate(c.right.width * 0.15f)
                                 val j = c.jump.inflate(c.jump.width * 0.15f)
+                                val a = c.attack.inflate(c.attack.width * 0.12f)
                                 var left = false
                                 var right = false
                                 var jump = false
+                                var attack = false
                                 for (ch in ev.changes) {
                                     if (ch.pressed) {
                                         val p = ch.position
                                         if (l.contains(p)) left = true
                                         if (r.contains(p)) right = true
                                         if (j.contains(p)) jump = true
+                                        if (a.contains(p)) attack = true
                                     }
                                     ch.consume()
                                 }
@@ -223,6 +231,8 @@ fun NinjaApp() {
                                 input.right = right
                                 if (jump && !input.jumpHeld) input.jumpPressed = true
                                 input.jumpHeld = jump
+                                if (attack && !input.attackHeld) input.attackPressed = true
+                                input.attackHeld = attack
                             }
                         }
                     }
@@ -241,6 +251,8 @@ fun NinjaApp() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Chip("Level ${g.levelIndex + 1}: ${LEVEL_NAMES[g.levelIndex]}")
+                Spacer(Modifier.width(8.dp))
+                Chip("❤️".repeat(max(0, g.hearts)) + "🖤".repeat(max(0, g.maxHearts - g.hearts)))
                 Spacer(Modifier.width(8.dp))
                 Chip("🪙 ${g.coins}/${g.level.totalCoins}")
                 Spacer(Modifier.width(8.dp))
@@ -336,7 +348,7 @@ fun NinjaApp() {
                     BigButton("LEVEL ${game.levelIndex + 2} ▶") { start(game.levelIndex + 1) }
                 } else {
                     Text(
-                        "Kamu udah namatin Tahap 1! 🥷\nLevel baru nyusul di update berikutnya.",
+                        "Kamu udah namatin semua level! 🥷\nLevel baru nyusul di update berikutnya.",
                         color = Color(0xFFFFE0B2),
                         textAlign = TextAlign.Center
                     )
@@ -344,6 +356,18 @@ fun NinjaApp() {
                 BigButton("↻ ULANGI", color = Color(0xFF455A64), textColor = Color.White) {
                     start(game.levelIndex)
                 }
+                TextButton(onClick = { toMenu() }) { Text("Ke Menu", color = Color.White) }
+            }
+
+            Screen.GAMEOVER -> Panel {
+                Title("💀 GAME OVER")
+                Text(
+                    "Nyawa ninja habis di ${LEVEL_NAMES[game.levelIndex]}...",
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+                Text("🪙 ${game.coins} koin kekumpul", color = Color(0xFFFFD54F))
+                BigButton("↻ COBA LAGI") { start(game.levelIndex) }
                 TextButton(onClick = { toMenu() }) { Text("Ke Menu", color = Color.White) }
             }
 
@@ -392,13 +416,13 @@ fun MenuScreen(
                 style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold, shadow = TITLE_SHADOW)
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (i in LEVELS.indices) {
                     val open = i < unlocked
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
                             modifier = Modifier
-                                .size(60.dp)
+                                .size(52.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(if (open) Color(0xFF0B0B0F) else Color(0x880B0B0F))
                                 .clickable(enabled = open) { onPlay(i) },
@@ -407,7 +431,7 @@ fun MenuScreen(
                             Text(
                                 if (open) "${i + 1}" else "🔒",
                                 color = if (open) Color(0xFFFFD54F) else Color.White,
-                                fontSize = 24.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -483,7 +507,7 @@ fun SettingsScreen(
                 Text("Musik & suara", color = Color.White, modifier = Modifier.weight(1f))
                 Switch(checked = !muted, onCheckedChange = { onMuted(!it) })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onReset) { Text("Reset default", color = Color.White) }
                 Button(
                     onClick = onBack,
