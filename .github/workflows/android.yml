@@ -24,6 +24,12 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Simpan kunci debug (biar bisa update tanpa uninstall)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace --info
 
