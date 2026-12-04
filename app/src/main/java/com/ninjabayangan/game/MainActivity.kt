@@ -1,0 +1,591 @@
+package com.ninjabayangan.game
+
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlin.math.max
+import kotlin.math.min
+
+// true kalau aplikasi lagi dibuka, false kalau ditinggal ke home / app lain
+val appInForeground = mutableStateOf(true)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Layar penuh (sembunyiin status bar & tombol navigasi)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val ctl = WindowInsetsControllerCompat(window, window.decorView)
+        ctl.hide(WindowInsetsCompat.Type.systemBars())
+        ctl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        setContent { NinjaApp() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appInForeground.value = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        appInForeground.value = false
+    }
+}
+
+enum class Screen { MENU, SETTINGS, PLAYING, PAUSED, WIN }
+
+val TITLE_SHADOW = Shadow(Color(0xAA000000), Offset(3f, 4f), 6f)
+
+@Composable
+fun NinjaApp() {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val prefs = remember { context.getSharedPreferences("ninja", Context.MODE_PRIVATE) }
+    val sound = remember {
+        try {
+            SoundEngine()
+        } catch (e: Exception) {
+            null
+        }
+    }
+    DisposableEffect(Unit) { onDispose { sound?.release() } }
+
+    // ---- Data yang disimpan ----
+    var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked", 1)) }
+    var btnScale by remember { mutableFloatStateOf(prefs.getFloat("btnScale", 1f)) }
+    var btnAlpha by remember { mutableFloatStateOf(prefs.getFloat("btnAlpha", 0.45f)) }
+    var jumpLeft by remember { mutableStateOf(prefs.getBoolean("jumpLeft", false)) }
+    var muted by remember { mutableStateOf(prefs.getBoolean("muted", false)) }
+
+    // ---- Status game ----
+    var screen by remember { mutableStateOf(Screen.MENU) }
+    var settingsFrom by remember { mutableStateOf(Screen.MENU) }
+    var game by remember { mutableStateOf(Game(0)) }
+    val input = remember { Input() }
+    var tick by remember { mutableLongStateOf(0L) }
+    var viewW by remember { mutableFloatStateOf(20f) }
+    var lastStars by remember { mutableIntStateOf(0) }
+    val foreground by appInForeground
+
+    fun sfx(name: String) {
+        if (!muted) sound?.play(name)
+    }
+
+    fun start(i: Int) {
+        game = Game(i)
+        game.snapCamera(viewW)
+        input.clear()
+        screen = Screen.PLAYING
+    }
+
+    fun toMenu() {
+        game = Game(0)
+        input.clear()
+        screen = Screen.MENU
+    }
+
+    fun openSettings() {
+        settingsFrom = screen
+        screen = Screen.SETTINGS
+    }
+
+    // Tombol back HP
+    BackHandler(enabled = screen != Screen.MENU) {
+        when (screen) {
+            Screen.PLAYING -> screen = Screen.PAUSED
+            Screen.SETTINGS -> screen = settingsFrom
+            else -> toMenu()
+        }
+    }
+
+    // Otomatis pause kalau aplikasi ditinggal
+    LaunchedEffect(foreground) {
+        if (!foreground && screen == Screen.PLAYING) {
+            input.clear()
+            screen = Screen.PAUSED
+        }
+    }
+
+    // Musik
+    LaunchedEffect(screen, muted, foreground) {
+        sound?.setMusic(foreground && !muted && screen != Screen.PAUSED)
+    }
+
+    // Game loop
+    LaunchedEffect(screen) {
+        if (screen != Screen.PLAYING && screen != Screen.MENU) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.04f)
+            last = now
+            val g = game
+            if (screen == Screen.MENU) {
+                g.time += dt          // ninja napas santai di menu
+                tick++
+                continue
+            }
+            g.update(dt, input, viewW)
+            for (e in g.events) {
+                sfx(e)
+                if (e == "die") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            g.events.clear()
+            tick++
+            if (g.finished) {
+                lastStars = g.stars()
+                val key = "stars_${g.levelIndex}"
+                val ed = prefs.edit()
+                if (lastStars > prefs.getInt(key, 0)) ed.putInt(key, lastStars)
+                unlocked = min(LEVELS.size, max(unlocked, g.levelIndex + 2))
+                ed.putInt("unlocked", unlocked).apply()
+                input.clear()
+                screen = Screen.WIN
+                break
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onSizeChanged { s ->
+                if (s.height > 0) viewW = s.width / (s.height / 10f)
+            }
+    ) {
+        // ===== Dunia game =====
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            @Suppress("UNUSED_VARIABLE")
+            val frame = tick
+            drawWorld(game)
+            if (screen == Screen.PLAYING) {
+                drawControls(controlsLayout(size.width, size.height, btnScale, jumpLeft), btnAlpha, input)
+            }
+        }
+
+        // ===== Sentuhan tombol (bisa pencet beberapa sekaligus) =====
+        if (screen == Screen.PLAYING) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(btnScale, jumpLeft) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val c = controlsLayout(size.width.toFloat(), size.height.toFloat(), btnScale, jumpLeft)
+                                val l = c.left.inflate(c.left.width * 0.15f)
+                                val r = c.right.inflate(c.right.width * 0.15f)
+                                val j = c.jump.inflate(c.jump.width * 0.15f)
+                                var left = false
+                                var right = false
+                                var jump = false
+                                for (ch in ev.changes) {
+                                    if (ch.pressed) {
+                                        val p = ch.position
+                                        if (l.contains(p)) left = true
+                                        if (r.contains(p)) right = true
+                                        if (j.contains(p)) jump = true
+                                    }
+                                    ch.consume()
+                                }
+                                input.left = left
+                                input.right = right
+                                if (jump && !input.jumpHeld) input.jumpPressed = true
+                                input.jumpHeld = jump
+                            }
+                        }
+                    }
+            )
+        }
+
+        // ===== Info di atas (HUD) =====
+        if (screen == Screen.PLAYING || screen == Screen.PAUSED) {
+            @Suppress("UNUSED_VARIABLE")
+            val frame = tick
+            val g = game
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Chip("Level ${g.levelIndex + 1}: ${LEVEL_NAMES[g.levelIndex]}")
+                Spacer(Modifier.width(8.dp))
+                Chip("🪙 ${g.coins}/${g.level.totalCoins}")
+                Spacer(Modifier.width(8.dp))
+                Chip("💀 ${g.deaths}")
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x88000000))
+                        .clickable {
+                            if (screen == Screen.PLAYING) {
+                                input.clear()
+                                screen = Screen.PAUSED
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Text("⏸", fontSize = 22.sp, color = Color.White)
+                }
+            }
+        }
+
+        // ===== Layar-layar =====
+        when (screen) {
+            Screen.MENU -> MenuScreen(
+                unlocked = unlocked,
+                starsOf = { prefs.getInt("stars_$it", 0) },
+                muted = muted,
+                onPlay = { start(it) },
+                onSettings = { openSettings() },
+                onToggleSound = {
+                    muted = !muted
+                    prefs.edit().putBoolean("muted", muted).apply()
+                }
+            )
+
+            Screen.SETTINGS -> SettingsScreen(
+                btnScale = btnScale,
+                btnAlpha = btnAlpha,
+                jumpLeft = jumpLeft,
+                muted = muted,
+                onScale = {
+                    btnScale = it
+                    prefs.edit().putFloat("btnScale", it).apply()
+                },
+                onAlpha = {
+                    btnAlpha = it
+                    prefs.edit().putFloat("btnAlpha", it).apply()
+                },
+                onJumpLeft = {
+                    jumpLeft = it
+                    prefs.edit().putBoolean("jumpLeft", it).apply()
+                },
+                onMuted = {
+                    muted = it
+                    prefs.edit().putBoolean("muted", it).apply()
+                },
+                onReset = {
+                    btnScale = 1f
+                    btnAlpha = 0.45f
+                    jumpLeft = false
+                    prefs.edit()
+                        .putFloat("btnScale", 1f)
+                        .putFloat("btnAlpha", 0.45f)
+                        .putBoolean("jumpLeft", false)
+                        .apply()
+                },
+                onBack = { screen = settingsFrom }
+            )
+
+            Screen.PAUSED -> Panel {
+                Title("⏸ PAUSE")
+                BigButton("▶ LANJUT") { screen = Screen.PLAYING }
+                BigButton("↻ ULANGI LEVEL", color = Color(0xFF455A64), textColor = Color.White) {
+                    start(game.levelIndex)
+                }
+                BigButton("⚙ PENGATURAN", color = Color(0xFF455A64), textColor = Color.White) {
+                    openSettings()
+                }
+                TextButton(onClick = { toMenu() }) { Text("Ke Menu", color = Color.White) }
+            }
+
+            Screen.WIN -> Panel {
+                Title("🎉 LEVEL SELESAI!")
+                Text("⭐".repeat(lastStars) + "☆".repeat(3 - lastStars), fontSize = 34.sp, color = Color(0xFFFFD54F))
+                val t = game.time.toInt()
+                Text(
+                    "🪙 ${game.coins}/${game.level.totalCoins}    💀 ${game.deaths}    ⏱ ${t / 60}:${(t % 60).toString().padStart(2, '0')}",
+                    color = Color.White,
+                    fontSize = 16.sp
+                )
+                if (game.levelIndex + 1 < LEVELS.size) {
+                    BigButton("LEVEL ${game.levelIndex + 2} ▶") { start(game.levelIndex + 1) }
+                } else {
+                    Text(
+                        "Kamu udah namatin Tahap 1! 🥷\nLevel baru nyusul di update berikutnya.",
+                        color = Color(0xFFFFE0B2),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                BigButton("↻ ULANGI", color = Color(0xFF455A64), textColor = Color.White) {
+                    start(game.levelIndex)
+                }
+                TextButton(onClick = { toMenu() }) { Text("Ke Menu", color = Color.White) }
+            }
+
+            Screen.PLAYING -> {}
+        }
+    }
+}
+
+// =====================================================================
+//  MENU UTAMA
+// =====================================================================
+
+@Composable
+fun MenuScreen(
+    unlocked: Int,
+    starsOf: (Int) -> Int,
+    muted: Boolean,
+    onPlay: (Int) -> Unit,
+    onSettings: () -> Unit,
+    onToggleSound: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 40.dp, vertical = 24.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "NINJA",
+                style = TextStyle(
+                    fontSize = 44.sp, fontWeight = FontWeight.Black,
+                    color = Color(0xFF0B0B0F), shadow = Shadow(Color(0x88FFFFFF), Offset(0f, 0f), 12f)
+                )
+            )
+            Text(
+                "BAYANGAN",
+                style = TextStyle(
+                    fontSize = 44.sp, fontWeight = FontWeight.Black,
+                    color = Color(0xFFE11D48), shadow = TITLE_SHADOW
+                )
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Pilih level:",
+                style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold, shadow = TITLE_SHADOW)
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (i in LEVELS.indices) {
+                    val open = i < unlocked
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (open) Color(0xFF0B0B0F) else Color(0x880B0B0F))
+                                .clickable(enabled = open) { onPlay(i) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                if (open) "${i + 1}" else "🔒",
+                                color = if (open) Color(0xFFFFD54F) else Color.White,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        val st = if (open) starsOf(i) else 0
+                        Text(
+                            "⭐".repeat(st) + "☆".repeat(3 - st),
+                            fontSize = 11.sp,
+                            color = Color(0xFFFFD54F)
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.width(260.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BigButton("▶ MAIN") { onPlay(min(unlocked, LEVELS.size) - 1) }
+            BigButton("⚙ PENGATURAN", color = Color(0xFF0B0B0F), textColor = Color.White) { onSettings() }
+            BigButton(
+                if (muted) "🔇 SUARA MATI" else "🔊 SUARA NYALA",
+                color = Color(0xCC0B0B0F), textColor = Color.White
+            ) { onToggleSound() }
+        }
+    }
+}
+
+// =====================================================================
+//  PENGATURAN (ukuran, transparansi, posisi tombol)
+// =====================================================================
+
+@Composable
+fun SettingsScreen(
+    btnScale: Float,
+    btnAlpha: Float,
+    jumpLeft: Boolean,
+    muted: Boolean,
+    onScale: (Float) -> Unit,
+    onAlpha: (Float) -> Unit,
+    onJumpLeft: (Boolean) -> Unit,
+    onMuted: (Boolean) -> Unit,
+    onReset: () -> Unit,
+    onBack: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xF0121018))
+            .padding(horizontal = 32.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("⚙ PENGATURAN", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+
+            Text("Ukuran tombol: ${(btnScale * 100).toInt()}%", color = Color.White)
+            Slider(value = btnScale, onValueChange = onScale, valueRange = 0.6f..1.6f)
+
+            Text("Ketebalan tombol: ${(btnAlpha * 100).toInt()}%", color = Color.White)
+            Slider(value = btnAlpha, onValueChange = onAlpha, valueRange = 0.15f..0.9f)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tombol lompat di kiri", color = Color.White, modifier = Modifier.weight(1f))
+                Switch(checked = jumpLeft, onCheckedChange = onJumpLeft)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Musik & suara", color = Color.White, modifier = Modifier.weight(1f))
+                Switch(checked = !muted, onCheckedChange = { onMuted(!it) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onReset) { Text("Reset default", color = Color.White) }
+                Button(
+                    onClick = onBack,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F))
+                ) { Text("Simpan & kembali", color = Color.Black, fontWeight = FontWeight.Bold) }
+            }
+        }
+
+        Spacer(Modifier.width(24.dp))
+
+        // Contoh tampilan tombol
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Contoh tampilan", color = Color(0xFFBDBDBD), fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f)
+                    .clip(RoundedCornerShape(12.dp))
+            ) {
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF3B1D4A), Color(0xFFEA580C), Color(0xFFFBBF24))
+                    )
+                )
+                drawRect(
+                    Color(0xFF0B0B0F),
+                    topLeft = Offset(0f, size.height * 0.8f),
+                    size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.2f)
+                )
+                val u = size.height / 10f
+                drawNinja(
+                    size.width * 0.5f, size.height * 0.8f, u * 1.4f, 1f,
+                    Pose(0.1f, 0.06f, -0.1f, 0.06f, 0.2f, -0.12f, 0.02f, 0.15f), 0f
+                )
+                drawControls(controlsLayout(size.width, size.height, btnScale, jumpLeft), btnAlpha, null)
+            }
+        }
+    }
+}
+
+// =====================================================================
+//  KOMPONEN KECIL
+// =====================================================================
+
+@Composable
+fun Chip(text: String) {
+    Text(
+        text,
+        color = Color.White,
+        fontWeight = FontWeight.Bold,
+        fontSize = 15.sp,
+        modifier = Modifier
+            .background(Color(0x88000000), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
+fun Title(text: String) {
+    Text(text, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFD54F))
+}
+
+@Composable
+fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x99000000)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .padding(16.dp)
+                .background(Color(0xF0121018), RoundedCornerShape(20.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+fun BigButton(
+    text: String,
+    color: Color = Color(0xFFFFD54F),
+    textColor: Color = Color.Black,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = color),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+    ) {
+        Text(text, color = textColor, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    }
+}
