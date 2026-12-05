@@ -55,20 +55,8 @@ fun DrawScope.drawWorld(g: Game) {
         }
     }
 
-    // Gunung berlapis (gerak pelan = efek jauh)
-    drawRidge(cam * 0.12f, h * 0.60f, h * 0.16f, th.ridge1, 0.0035f, 1f)
-    drawRidge(cam * 0.25f, h * 0.70f, h * 0.13f, th.ridge2, 0.006f, 2.3f)
-
-    // Pagoda di kejauhan
-    val pagodaGap = w * 0.9f
-    val pOff = cam * 0.4f
-    val firstK = floor((pOff - w * 0.3f) / pagodaGap).toInt()
-    for (k in firstK..firstK + 3) {
-        val x = k * pagodaGap + w * 0.35f - pOff
-        drawPagoda(x, h * 0.78f, h * 0.34f, Color(0xDD1C0A05))
-    }
-    // Kabut tipis di depan gunung
-    drawRect(Color(0x22000000), topLeft = Offset(0f, h * 0.8f), size = Size(w, h * 0.2f))
+    // Pemandangan belakang berlapis & bergerak
+    drawBackdrop(g, th, cam)
 
     // Dunia game digeser ke bawah kalau kamera naik ngikutin ninja
     translate(top = -g.camY * ts) {
@@ -1086,4 +1074,228 @@ fun DrawScope.drawMist(x: Float, y: Float, ts: Float, time: Float, c: Int, r: In
             style = Stroke(ts * 0.04f, cap = StrokeCap.Round)
         )
     }
+}
+
+// =====================================================================
+//  PEMANDANGAN BELAKANG (awan, burung, pohon, kabut, kelopak, dll)
+// =====================================================================
+
+// 0 senja, 1 malam, 2 salju, 3 gaib, 4 hard
+fun sceneOf(levelIndex: Int): Int = when {
+    isHardLevel(levelIndex) -> 4
+    levelIndex >= 15 -> 3
+    levelIndex >= 10 -> 2
+    levelIndex >= 5 -> 1
+    else -> 0
+}
+
+fun DrawScope.drawBackdrop(g: Game, th: Theme, cam: Float) {
+    val w = size.width
+    val h = size.height
+    val t = g.time
+    val scene = sceneOf(g.levelIndex)
+
+    // Petir di langit (level HARD)
+    if (scene == 4) {
+        val flash = sin(t * 0.9f) * sin(t * 2.3f + 1f)
+        if (flash > 0.93f) drawRect(Color.White.copy(alpha = (flash - 0.93f) * 5f))
+    }
+
+    // Awan jalan pelan
+    val cloudColor = when (scene) {
+        0 -> Color(0x55FFE4C4)
+        1 -> Color(0x33A5B4FC)
+        2 -> Color(0x66FFFFFF)
+        3 -> Color(0x33D8B4FE)
+        else -> Color(0x44000000)
+    }
+    for (i in 0 until 6) {
+        val span = w * 1.6f
+        val cx = (((i * 0.31f * span + t * (8f + i * 3f) - cam * 0.05f) % span) + span) % span - w * 0.3f
+        val cy = h * (0.08f + (i % 3) * 0.09f)
+        val sc = h * (0.05f + (i % 2) * 0.025f)
+        drawCloud(cx, cy, sc, cloudColor)
+    }
+
+    // Gunung jauh
+    drawRidge(cam * 0.08f, h * 0.55f, h * 0.2f, th.ridge1.copy(alpha = th.ridge1.alpha * 0.6f), 0.0025f, 4.1f)
+    drawRidge(cam * 0.12f, h * 0.60f, h * 0.16f, th.ridge1, 0.0035f, 1f)
+
+    // Burung / kelelawar terbang
+    if (scene != 2) {
+        val flockX = (((t * 40f - cam * 0.1f) % (w * 1.8f)) + w * 1.8f) % (w * 1.8f) - w * 0.4f
+        val bird = if (scene == 0) Color(0xAA2A1208) else Color(0xAA0B0B0F)
+        for (i in 0 until 5) {
+            val bx = flockX - (i % 3) * h * 0.06f - i * h * 0.02f
+            val by = h * (0.22f + (i % 2) * 0.035f + i * 0.012f) + sin(t * 1.5f + i) * h * 0.01f
+            val flap = sin(t * (if (scene == 0) 9f else 14f) + i * 1.7f) * h * 0.012f
+            val s = h * 0.018f
+            val p = Path().apply {
+                moveTo(bx - s, by - flap)
+                quadraticBezierTo(bx - s * 0.4f, by - flap * 0.3f, bx, by)
+                quadraticBezierTo(bx + s * 0.4f, by - flap * 0.3f, bx + s, by - flap)
+            }
+            drawPath(p, bird, style = Stroke(h * 0.004f, cap = StrokeCap.Round))
+        }
+    }
+
+    // Bukit tengah + pohon yang goyang ketiup angin
+    drawRidge(cam * 0.25f, h * 0.70f, h * 0.13f, th.ridge2, 0.006f, 2.3f)
+    val treeColor = th.ridge2.copy(alpha = 1f)
+    val gap = h * 0.22f
+    val off = cam * 0.3f
+    val first = floor((off - gap) / gap).toInt()
+    val last = first + (w / gap).toInt() + 3
+    for (k in first..last) {
+        val seed = ((k * 2654435761L) and 0xFFFFL).toInt()
+        if (seed % 3 == 0) continue
+        val x = k * gap - off + (seed % 40) / 40f * gap * 0.5f
+        val base = h * 0.80f
+        val th2 = h * (0.12f + (seed % 7) * 0.012f)
+        val sway = sin(t * 1.4f + k) * h * 0.006f
+        if (scene == 0 || scene == 3) drawBamboo(x, base, th2 * 1.3f, sway, treeColor)
+        else drawPine(x, base, th2, sway, treeColor, snow = scene == 2)
+    }
+
+    // Pagoda & gerbang torii di kejauhan
+    val pagodaGap = w * 0.9f
+    val pOff = cam * 0.4f
+    val firstK = floor((pOff - w * 0.3f) / pagodaGap).toInt()
+    for (k in firstK..firstK + 3) {
+        val x = k * pagodaGap + w * 0.35f - pOff
+        if (k % 2 == 0) drawPagoda(x, h * 0.80f, h * 0.34f, Color(0xDD1C0A05))
+        else drawTorii(x, h * 0.80f, h * 0.2f, Color(0xDD1C0A05))
+    }
+
+    // Kabut bergelombang yang jalan
+    val fog = when (scene) {
+        0 -> Color(0x33FFD8A8)
+        1 -> Color(0x229D8CFF)
+        2 -> Color(0x44FFFFFF)
+        3 -> Color(0x33A3E635)
+        else -> Color(0x33FF4D4D)
+    }
+    for (layer in 0 until 2) {
+        val path = Path()
+        val yBase = h * (0.76f + layer * 0.06f)
+        path.moveTo(0f, h)
+        var x = 0f
+        while (x <= w + 10f) {
+            val y = yBase + sin((x + t * (30f + layer * 25f) + cam * (0.35f + layer * 0.1f)) * 0.008f + layer) * h * 0.02f
+            path.lineTo(x, y)
+            x += 12f
+        }
+        path.lineTo(w, h)
+        path.close()
+        drawPath(path, fog)
+    }
+
+    // Partikel suasana
+    for (i in 0 until 26) {
+        val sd = i * 37.7f
+        when (scene) {
+            0 -> {
+                // Kelopak sakura jatuh
+                val px = ((sd * 13f + t * 35f + sin(t + i) * 40f - cam * 0.5f) % w + w) % w
+                val py = ((sd * 0.017f + t * (0.05f + (i % 4) * 0.012f)) % 1f) * h
+                val r = h * 0.007f
+                rotate(t * 90f + sd, Offset(px, py)) {
+                    drawOval(Color(0xCCFBCFE8), Offset(px - r, py - r * 0.6f), Size(r * 2f, r * 1.2f))
+                }
+            }
+            1 -> {
+                // Kunang-kunang
+                val px = ((sd * 11f + sin(t * 0.7f + i) * 60f - cam * 0.6f) % w + w) % w
+                val py = h * (0.45f + ((sd * 0.013f) % 0.4f)) + cos(t * 0.9f + i) * h * 0.03f
+                val glow = 0.5f + 0.5f * sin(t * 3f + i * 2f)
+                drawCircle(Color(0x55FDE68A).copy(alpha = 0.35f * glow), radius = h * 0.014f, center = Offset(px, py))
+                drawCircle(Color(0xFFFDE68A).copy(alpha = glow), radius = h * 0.004f, center = Offset(px, py))
+            }
+            3 -> {
+                // Bola cahaya gaib melayang ke atas
+                val px = ((sd * 17f + sin(t * 0.5f + i) * 50f - cam * 0.5f) % w + w) % w
+                val py = h - ((sd * 0.021f + t * (0.03f + (i % 3) * 0.01f)) % 1f) * h
+                val c = if (i % 2 == 0) Color(0xFFD8B4FE) else Color(0xFFA3E635)
+                drawCircle(c.copy(alpha = 0.18f), radius = h * 0.016f, center = Offset(px, py))
+                drawCircle(c.copy(alpha = 0.7f), radius = h * 0.005f, center = Offset(px, py))
+            }
+            4 -> {
+                // Bara api naik
+                val px = ((sd * 19f + sin(t * 2f + i) * 25f - cam * 0.5f) % w + w) % w
+                val py = h - ((sd * 0.019f + t * (0.08f + (i % 4) * 0.02f)) % 1f) * h
+                drawCircle(Color(0xCCFF7A1A), radius = h * 0.004f, center = Offset(px, py))
+            }
+        }
+    }
+}
+
+fun DrawScope.drawCloud(x: Float, y: Float, s: Float, color: Color) {
+    drawOval(color, Offset(x - s * 1.6f, y - s * 0.45f), Size(s * 3.2f, s * 0.9f))
+    drawCircle(color, radius = s * 0.6f, center = Offset(x - s * 0.5f, y - s * 0.3f))
+    drawCircle(color, radius = s * 0.8f, center = Offset(x + s * 0.3f, y - s * 0.45f))
+}
+
+fun DrawScope.drawPine(x: Float, base: Float, height: Float, sway: Float, color: Color, snow: Boolean) {
+    drawRect(color, Offset(x - height * 0.04f, base - height * 0.25f), Size(height * 0.08f, height * 0.25f))
+    for (i in 0 until 3) {
+        val ty = base - height * (0.2f + i * 0.25f)
+        val wd = height * (0.32f - i * 0.07f)
+        val tip = Offset(x + sway * (i + 1), ty - height * 0.35f)
+        val p = Path().apply {
+            moveTo(x - wd, ty)
+            lineTo(tip.x, tip.y)
+            lineTo(x + wd, ty)
+            close()
+        }
+        drawPath(p, color)
+        if (snow) {
+            val sp = Path().apply {
+                moveTo(tip.x - wd * 0.35f, tip.y + height * 0.12f)
+                lineTo(tip.x, tip.y)
+                lineTo(tip.x + wd * 0.35f, tip.y + height * 0.12f)
+                close()
+            }
+            drawPath(sp, Color(0xCCE8F1FB))
+        }
+    }
+}
+
+fun DrawScope.drawBamboo(x: Float, base: Float, height: Float, sway: Float, color: Color) {
+    for (j in 0 until 3) {
+        val bx = x + j * height * 0.07f
+        val top = Offset(bx + sway * (2 + j), base - height * (0.85f + j * 0.08f))
+        drawLine(color, Offset(bx, base), top, strokeWidth = height * 0.035f)
+        // Ruas bambu
+        for (k in 1..4) {
+            val p = Offset(bx, base) + (top - Offset(bx, base)) * (k / 5f)
+            drawLine(color, p - Offset(height * 0.03f, 0f), p + Offset(height * 0.03f, 0f), strokeWidth = height * 0.012f)
+        }
+        // Daun
+        for (k in 0 until 2) {
+            val p = Offset(bx, base) + (top - Offset(bx, base)) * (0.75f + k * 0.2f)
+            val d = if ((j + k) % 2 == 0) 1f else -1f
+            val leaf = Path().apply {
+                moveTo(p.x, p.y)
+                quadraticBezierTo(p.x + d * height * 0.12f, p.y - height * 0.06f, p.x + d * height * 0.2f, p.y + height * 0.02f)
+                quadraticBezierTo(p.x + d * height * 0.1f, p.y, p.x, p.y)
+                close()
+            }
+            drawPath(leaf, color)
+        }
+    }
+}
+
+fun DrawScope.drawTorii(x: Float, base: Float, height: Float, color: Color) {
+    val wd = height * 1.1f
+    drawRect(color, Offset(x - wd * 0.38f, base - height), Size(height * 0.08f, height))
+    drawRect(color, Offset(x + wd * 0.38f - height * 0.08f, base - height), Size(height * 0.08f, height))
+    drawRect(color, Offset(x - wd * 0.45f, base - height * 0.78f), Size(wd * 0.9f, height * 0.06f))
+    val top = Path().apply {
+        moveTo(x - wd * 0.6f, base - height * 1.02f)
+        quadraticBezierTo(x, base - height * 0.9f, x + wd * 0.6f, base - height * 1.02f)
+        lineTo(x + wd * 0.55f, base - height * 0.9f)
+        quadraticBezierTo(x, base - height * 0.82f, x - wd * 0.55f, base - height * 0.9f)
+        close()
+    }
+    drawPath(top, color)
 }
