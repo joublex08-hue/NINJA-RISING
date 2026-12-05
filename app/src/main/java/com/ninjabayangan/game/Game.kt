@@ -24,12 +24,21 @@ import kotlin.random.Random
 //  N  = jembatan gaib (nggak keliatan tapi bisa diinjek)
 //  G  = gerbang palsu (kabur pas didekatin)
 //  Y  = koin bom (meledak kalau diambil)
+//  --- jebakan alam gaib (level 16-20) ---
+//  R  = kabut bingung (kiri-kanan kebalik)
+//  W  = panah dari belakang
+//  T  = per ngumpet (keliatan tanah, ngelempar ke langit)
+//  h  = hati palsu (ngurangin nyawa)
+//  k  = checkpoint palsu (meledak)
+//  D  = zona gelap (di baris paling atas)
+//  L  = finish bohongan, u = tanah di bawahnya yang kebuka
 // =====================================================================
 
 val LEVEL_NAMES = listOf(
     "Belajar Lari", "Jurang & Duri", "Menara Bayangan", "Hutan Panah", "Kuil Jebakan",
     "Benteng Bayangan", "Tebing Kembar", "Hutan Bambu", "Gua Bulan", "Istana Oni",
-    "Lembah Salju", "Jembatan Gaib", "Gua Es", "Puncak Tipuan", "Kuil Salju Iblis"
+    "Lembah Salju", "Jembatan Gaib", "Gua Es", "Puncak Tipuan", "Kuil Salju Iblis",
+    "Kabut Bingung", "Pegas Gila", "Labirin Gelap", "Finish Bohong", "Takhta Gaib"
 )
 
 // Level kelipatan 5 = HARD + ada bos di ujungnya
@@ -230,6 +239,71 @@ val LEVELS: List<List<String>> = listOf(
         "..S....Q.E........Q...K............Q.....A..E..E...K.H....#...#........G..Q.............K...^^^^^^^^^...YCY...K.H......N..N..N......E.E.E.Q.#......Q.Q...K....#^^^^#........A..E....K.H...#....................B..F.#",
         "#############PPP##########...NN.......#####################...#...PP##OOO####XXXXOOPP###############################.............##############PPP##################OOO##########################################################",
         "#############PPP##########............#####################...#...PP##...####......PP###############################.............##############PPP##################...##########################################################"
+    ),
+    // Level 16: Kabut Bingung
+    listOf(
+        ".........................................................................DDDDDDDDDDDDDDDDDDDDDDDD",
+        "......................................................................................................................................................V.V",
+        "...........................................CC",
+        "............................................................................................V",
+        ".",
+        "...........RRR.........................................................................................................RRR",
+        "...........RRR..........................................h..............................................................RRR",
+        "..S...CCC..RRR...^^....K....W..E...................K........H...k....K........Q..........E.........K...........L.......RRR.........K.H...W...W..E............Q......F",
+        "####################################T##.........###################################PP########################uuuuu#########....######################T####################",
+        "#######################################.........###################################PP########################uuuuu#########....###########################################"
+    ),
+    // Level 17: Pegas Gila
+    listOf(
+        "..........CC.#..................................#........................................................DDDDDDDDDDDDDDDDDDDDD",
+        ".............#.........V........................#",
+        ".............#..................................#",
+        ".............#...........===....................#..................................................................................................#",
+        ".............#..................................#..................................................................................................#",
+        ".............#..................................#.....................RRRR.........................................................................#..................RR",
+        ".............#..................................#..........NN.........RRRR.........................................................................#..................RR",
+        "..S..........#...K...................W...K.h....#^^^..............K...RRRR.Q.E....k..W..............K.H.........^^^.....Q.......K......L...........#.......K...WE..E..RR..Q.........F",
+        "########T#############T#T#####......##########T######T##........########################T#........##########T#######T################uuuuu##T#.....#....#####################T###########",
+        "##############################......####################........##########################........###################################uuuuu####.....#....#################################"
+    ),
+    // Level 18: Labirin Gelap
+    listOf(
+        "......DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD..............DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.........DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        "......................................................................#",
+        "......................................................................#",
+        ".........................................................V............#",
+        "......................................................................#.......................Y",
+        "..............................I...................RRR.................#...............................................................................RRR",
+        "..................................................RRR.................#.............h.........N.......................................................RRR",
+        "..S......Q...E.........K.............W....k...K...RRR.^^.......K.H....#Q......E..E.........N........K.......L.....W.Q................K.H.......^^^^...RRR..E..W........k...Q............F",
+        "#################PPP#######...NN...#################################T###################..........########uuuuu########XXXX#OO###############T###################PPP##########################",
+        "#################PPP#######........#####################################################..........########uuuuu########....#..###################################PPP##########################"
+    ),
+    // Level 19: Finish Bohong
+    listOf(
+        "...................................................................................DDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+        ".....................................................................................................V.........................................#",
+        "...............................................................................................................................................#",
+        "...............................................................................................................................................#",
+        "...............................................................................................................................................#",
+        "..................................RRR..........................................................................................RRR.............#",
+        "..................................RRR..................h.H.....................................................................RRR.............#..............................................CCC",
+        "..S.......L......K....G.....W..E..RRR.Q....K......L.......................k....K......G.....Q...E.........W......K.H......L....RRR........K....#^^^G.....YCY......L......K....WE..Q.......k........F",
+        "########uuuuu########OOO########################uuuuu########T#.........#############PPP############T###################uuuuu######....######T#####OO###########uuuuu################PP#################",
+        "########uuuuu########...########################uuuuu##########.........#############PPP################################uuuuu######....############..###########uuuuu################PP#################"
+    ),
+    // Level 20: Takhta Gaib (HARD + BOS)
+    listOf(
+        "........................................................DDDDDDDDDDDDDDDDD#DDDDDDDDDDDD.........................................................................DDDDDDDDDDDDDDDDDDDDDD.......................................#",
+        "..............................V..........................................#..................................................................................................................................................#",
+        ".........................................................................#......................................................................................................................#...........................#",
+        ".........................................................................#......................................................................................................................#...........................#",
+        ".........................................................................#......................................................................................................................#...........................#",
+        "............RRR..........................................................#..............................I....................RRRR...............................................................#...........................#",
+        "............RRR................................A.........................#..................................N................RRRR..............h................................................#...........................#",
+        "..S....W.E..RRR.^^...K...........N......Q.E.E..#...K.H.........Q..W......#^^^..k..E......K......L.......N..........W...K.H...RRRR.Q........A......E.E.E....K.......^^^^^..G....Q........K.H.....#......................B..F.#",
+        "#########################T#..........#####################PPP#########T#######################uuuuu##............###################XXX#OO#######################T#######OOO###############################################################",
+        "###########################..........#####################PPP#################################uuuuu##............###################...#..###############################...###############################################################"
     )
 )
 
@@ -250,6 +324,9 @@ class Level(rows: List<String>) {
     var bossSpawn: Pair<Int, Int>? = null
     val hiddenSpikes = ArrayList<Pair<Int, Int>>()
     val fakeGateSpots = ArrayList<Pair<Int, Int>>()
+    val backArrowSpots = ArrayList<Pair<Int, Int>>()
+    val fakeWinSpots = ArrayList<Pair<Int, Int>>()
+    val darkCols = HashSet<Int>()
 
     init {
         for (r in 0 until height) for (c in 0 until width) {
@@ -280,6 +357,15 @@ class Level(rows: List<String>) {
                     fakeGateSpots.add(r to c)
                     grid[r][c] = '.'
                 }
+                'W' -> {
+                    backArrowSpots.add(r to c)
+                    grid[r][c] = '.'
+                }
+                'D' -> {
+                    darkCols.add(c)
+                    grid[r][c] = '.'
+                }
+                'L' -> fakeWinSpots.add(r to c)
             }
         }
     }
@@ -397,7 +483,8 @@ class Boss(var x: Float, var footY: Float, val maxHp: Int, val tier: Int) {
     val name get() = when (tier) {
         1 -> "SHOGUN ONI"
         2 -> "RAJA ONI"
-        else -> "YUKI ONI"
+        3 -> "YUKI ONI"
+        else -> "ONI GAIB"
     }
 
     fun reset() {
@@ -481,6 +568,7 @@ class Game(
     val hard = isHardLevel(levelIndex)
     val boss: Boss? = level.bossSpawn?.let { (r, c) ->
         val tier = when {
+            levelIndex >= 19 -> 4
             levelIndex >= 14 -> 3
             levelIndex >= 9 -> 2
             else -> 1
@@ -488,7 +576,8 @@ class Game(
         val hp = when (tier) {
             1 -> 12
             2 -> 18
-            else -> 24
+            3 -> 24
+            else -> 30
         }
         Boss(c + 0.5f, r + 1f, hp, tier).also { b ->
             var l = c
@@ -502,11 +591,29 @@ class Game(
     private fun solid0(r: Int, c: Int) = level.at(r, c) == '#'
 
     // ---- Jebakan troll ----
-    val icy = levelIndex >= 10                       // lantai salju licin
+    val icy = levelIndex in 10..14                      // lantai salju licin
     val revealed = HashSet<Int>()                    // balok/jembatan gaib yang udah ketahuan
     val spikeT = HashMap<Int, Float>()               // duri ngumpet: lama sejak nongol
     val fakeGates = level.fakeGateSpots.map { (r, c) -> FakeGate(r, c) }
     fun spikeUp(r: Int, c: Int) = (spikeT[key(r, c)] ?: -1f) >= 0.12f
+
+    // ---- Jebakan alam gaib ----
+    var confuseT = 0f                                 // sisa waktu kiri-kanan kebalik
+    private val firedBack = HashSet<Int>()            // panah belakang yang udah ditembak
+    val springT = HashMap<Int, Float>()               // per yang lagi nongol (buat animasi)
+    val takenFakes = HashSet<Int>()                   // hati/checkpoint palsu yang udah kepake
+    var darkA = 0f                                    // tingkat gelap (0..1)
+    var banner = ""                                   // tulisan troll di tengah layar
+    var bannerT = 0f
+    private var launched = false                      // lagi dilempar per (jangan dipotong)
+    private var lockT = 0f                            // ninja diem (pas finish bohongan)
+    private val usedFakeWins = HashSet<Int>()
+    private var pendingLie = -1                       // finish bohongan yang lagi "nipu"
+
+    private fun showBanner(text: String, t: Float) {
+        banner = text
+        bannerT = t
+    }
 
     // Tanah rapuh & pintu jebakan: kunci = r * width + c
     val crumbleT = HashMap<Int, Float>()        // lama diinjek
@@ -524,7 +631,8 @@ class Game(
     fun solid(r: Int, c: Int): Boolean {
         return when (level.at(r, c)) {
             '#', 'A' -> true
-            'X', 'O', 'P' -> !isBroken(r, c)
+            'X', 'O', 'P', 'u' -> !isBroken(r, c)
+            'T' -> true
             'I' -> key(r, c) in revealed
             'N' -> true
             else -> false
@@ -549,6 +657,13 @@ class Game(
         if (throwT > 0f) throwT -= dt
         if (throwCool > 0f) throwCool -= dt
         if (wallLock > 0f) wallLock -= dt
+        if (confuseT > 0f) confuseT -= dt
+        if (bannerT > 0f) bannerT -= dt
+        if (lockT > 0f) {
+            lockT -= dt
+            input.jumpPressed = false
+            input.attackPressed = false
+        }
 
         // ---- Cek nempel tembok (buat wall jump) ----
         wallSide = 0
@@ -556,13 +671,21 @@ class Game(
             if (touchingWall(-1)) wallSide = -1
             else if (touchingWall(1)) wallSide = 1
         }
-        val pushingWall = (wallSide == -1 && input.left) || (wallSide == 1 && input.right)
+        val pushingWall = if (confuseT > 0f) {
+            (wallSide == -1 && input.right) || (wallSide == 1 && input.left)
+        } else {
+            (wallSide == -1 && input.left) || (wallSide == 1 && input.right)
+        }
 
         // ---- Gerak kiri kanan ----
+        // Kabut bingung: tombol kiri-kanan ditukar
+        val goRight = if (confuseT > 0f) input.left else input.right
+        val goLeft = if (confuseT > 0f) input.right else input.left
         val target = when {
+            lockT > 0f -> 0f
             knockT > 0f || wallLock > 0f -> vx
-            input.right && !input.left -> SPEED
-            input.left && !input.right -> -SPEED
+            goRight && !goLeft -> SPEED
+            goLeft && !goRight -> -SPEED
             else -> 0f
         }
         val accel = if (onGround) (if (icy) 17f else 55f) else 40f
@@ -607,7 +730,8 @@ class Game(
                 puff(centerX, py + h, 6)
             }
         }
-        if (!input.jumpHeld && vy < -5f && knockT <= 0f) vy = -5f
+        if (vy >= 0f) launched = false
+        if (!input.jumpHeld && vy < -5f && knockT <= 0f && !launched) vy = -5f
 
         // ---- Lempar shuriken ----
         if (input.attackPressed) {
@@ -784,6 +908,33 @@ class Game(
                         return
                     }
                 }
+                'R' -> {
+                    if (confuseT <= 0f) {
+                        events.add("troll")
+                        showBanner("🌀 KEBALIK!", 1.2f)
+                    }
+                    confuseT = 4f
+                }
+                'h' -> if (takenFakes.add(key(r, c))) {
+                    // Hati palsu: malah ngurangin nyawa
+                    hearts--
+                    hits++
+                    events.add("hurt")
+                    events.add("troll")
+                    puff(c + 0.5f, r + 0.5f, 10)
+                    showBanner("💔 HATI PALSU!", 1.2f)
+                    if (hearts <= 0) {
+                        loseAll()
+                        return
+                    }
+                }
+                'k' -> if (takenFakes.add(key(r, c))) {
+                    events.add("boom")
+                    puff(c + 0.5f, r + 0.5f, 18)
+                    showBanner("💥 CHECKPOINT PALSU!", 1.2f)
+                    hurt(c + 0.5f)
+                    if (dead) return
+                }
                 'Y' -> if (takenCoins.add(key(r, c))) {
                     // Koin bom!
                     events.add("boom")
@@ -818,6 +969,18 @@ class Game(
             for (c in left..right) {
                 val under = level.at(r, c)
                 if (under == 'N') revealed.add(key(r, c))
+                if (under == 'T') {
+                    // Per ngumpet: dilempar ke langit!
+                    springT[key(r, c)] = 0.5f
+                    vy = -24f
+                    launched = true
+                    onGround = false
+                    airJumps = 1
+                    flipT = 0.45f
+                    events.add("spring")
+                    puff(c + 0.5f, r.toFloat(), 8)
+                    break
+                }
                 if (under == 'P' && !isBroken(r, c)) {
                     // Lantai palsu: langsung ambruk semua
                     breakFake(r, c)
@@ -878,6 +1041,49 @@ class Game(
             } else {
                 spikeT[k] = t + dt
             }
+        }
+        // Per: animasi balik masuk tanah
+        if (springT.isNotEmpty()) {
+            val sit = springT.entries.iterator()
+            while (sit.hasNext()) {
+                val e = sit.next()
+                e.setValue(e.value - dt)
+                if (e.value <= 0f) sit.remove()
+            }
+        }
+        // Panah dari belakang (muncul dari pinggir kiri layar)
+        for ((r, c) in level.backArrowSpots) {
+            val k = key(r, c)
+            if (k !in firedBack && centerX > c + 0.5f) {
+                firedBack.add(k)
+                arrows.add(Arrow(camX - 0.5f, py + h * 0.45f, 15f))
+                events.add("arrow")
+            }
+        }
+        // Zona gelap
+        val inDark = floor(centerX).toInt() in level.darkCols
+        darkA = approach(darkA, if (inDark) 1f else 0f, dt * 2.5f)
+        // Finish bohongan
+        for ((r, c) in level.fakeWinSpots) {
+            val k = key(r, c)
+            if (k !in usedFakeWins && centerX >= c + 0.3f && abs((py + h) - (r + 1f)) < 1.5f) {
+                usedFakeWins.add(k)
+                pendingLie = c
+                lockT = 1.3f
+                vx = 0f
+                showBanner("🎉 LEVEL SELESAI!", 1.3f)
+                events.add("win")
+            }
+        }
+        if (pendingLie >= 0 && lockT <= 0f) {
+            // ...ternyata bohong
+            for (cc in pendingLie - 3..pendingLie + 3) for (rr in 0 until level.height) {
+                if (level.at(rr, cc) == 'u') brokenUntil[key(rr, cc)] = time + 99999f
+            }
+            pendingLie = -1
+            showBanner("BOHONG 🤣🤣", 1.8f)
+            events.add("troll")
+            events.add("trap")
         }
         // Gerbang palsu kabur
         for (fg in fakeGates) {
@@ -1126,7 +1332,7 @@ class Game(
             return
         }
         val rage = b.raging
-        val spd = (if (rage) 1.3f else 1f) * (if (b.tier >= 3) 1.15f else 1f)
+        val spd = (if (rage) 1.3f else 1f) * (if (b.tier >= 4) 1.25f else if (b.tier >= 3) 1.15f else 1f)
         val dx = centerX - b.x
         when (b.state) {
             1 -> {
@@ -1220,6 +1426,15 @@ class Game(
             7 -> {
                 b.t -= dt
                 if (b.t <= 0f) {
+                    if (b.tier >= 4 && b.nextMove % 2 == 1) {
+                        // Oni Gaib: teleport ke belakang ninja
+                        puff(b.x, b.footY - 1f, 14)
+                        val side = if (centerX > b.x) 1f else -1f
+                        b.x = (centerX + side * 2.5f).coerceIn(b.arenaL + b.halfW, b.arenaR - b.halfW)
+                        b.facing = -side
+                        puff(b.x, b.footY - 1f, 14)
+                        events.add("troll")
+                    }
                     b.state = 1
                     b.t = if (rage) 0.6f else 1.1f
                 }
@@ -1370,6 +1585,13 @@ class Game(
         brokenUntil.clear()
         crumbleT.clear()
         spikeT.clear()
+        firedBack.clear()
+        takenFakes.clear()
+        usedFakeWins.clear()
+        springT.clear()
+        pendingLie = -1
+        lockT = 0f
+        confuseT = 0f
         for (fg in fakeGates) {
             fg.state = 0
             fg.t = 0f
