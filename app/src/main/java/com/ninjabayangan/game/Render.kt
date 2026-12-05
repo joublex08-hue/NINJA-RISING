@@ -94,6 +94,16 @@ fun DrawScope.drawWorld(g: Game) {
             '^' -> drawSpikes(x, y, ts)
             'C' -> if (g.key(r, c) !in g.takenCoins) drawCoin(x, y, ts, g.time, c)
             'K' -> drawLantern(x, y, ts, g.key(r, c) in g.litCheckpoints, g.time)
+            'k' -> if (g.key(r, c) !in g.takenFakes) drawLantern(x, y, ts, false, g.time)   // checkpoint palsu
+            'h' -> if (g.key(r, c) !in g.takenFakes) drawHeart(x + ts / 2, y + ts / 2 + sin(g.time * 3f) * ts * 0.06f, ts * 0.3f)
+            'L' -> drawGate(x, y, ts)                                                        // finish bohongan
+            'u' -> if (!g.isBroken(r, c)) drawGround(g, r, c, x, y, ts)
+            'T' -> {
+                drawGround(g, r, c, x, y, ts)
+                val st = g.springT[g.key(r, c)]
+                if (st != null) drawSpring(x, y, ts, (st / 0.5f).coerceIn(0f, 1f))
+            }
+            'R' -> drawMist(x, y, ts, g.time, c, r)
             'F' -> {
                 drawGate(x, y, ts)
                 if (g.boss?.alive == true) drawSeal(x, y, ts, g.time)
@@ -156,6 +166,20 @@ fun DrawScope.drawWorld(g: Game) {
     }
     } // akhir translate kamera
 
+    // Mati lampu: gelap semua kecuali sekitar ninja
+    if (g.darkA > 0.01f) {
+        val pc = Offset(g.centerX * ts - cam, (g.py + g.h * 0.5f - g.camY) * ts)
+        drawRect(
+            Brush.radialGradient(
+                0f to Color.Transparent,
+                0.55f to Color.Black.copy(alpha = 0.55f * g.darkA),
+                1f to Color.Black.copy(alpha = 0.97f * g.darkA),
+                center = pc,
+                radius = ts * 3.2f
+            )
+        )
+    }
+
     // Salju turun
     if (th.snow) {
         for (i in 0 until 45) {
@@ -209,8 +233,8 @@ fun DrawScope.drawPagoda(x: Float, base: Float, height: Float, color: Color) {
 fun DrawScope.drawGround(g: Game, r: Int, c: Int, x: Float, y: Float, ts: Float) {
     drawRect(INK, Offset(x - 0.5f, y - 0.5f), Size(ts + 1f, ts + 1f))
     val above = g.level.at(r - 1, c)
-    if (above != '#' && above != 'P') {
-        if (g.levelIndex >= 10) {
+    if (above != '#' && above != 'P' && above != 'u' && above != 'T') {
+        if (g.levelIndex in 10..14) {
             // Salju numpuk di atas tanah
             val cap = Path().apply {
                 moveTo(x - 0.5f, y + ts * 0.12f)
@@ -763,7 +787,13 @@ fun themeFor(levelIndex: Int): Theme = when {
         // Merah darah
         listOf(Color(0xFF120000), Color(0xFF450A0A), Color(0xFF991B1B), Color(0xFFF97316)),
         Color(0xFFFF4D4D), Color(0x55FF2D2D), 0.38f,
-        Color(0x887F1D1D), Color(0xCC2A0505), false, levelIndex >= 10
+        Color(0x887F1D1D), Color(0xCC2A0505), false, levelIndex in 10..14
+    )
+    levelIndex >= 15 -> Theme(
+        // Alam gaib: langit ijo aneh + bulan ungu
+        listOf(Color(0xFF050A05), Color(0xFF14301E), Color(0xFF3F6212), Color(0xFFA3E635)),
+        Color(0xFFD8B4FE), Color(0x55A855F7), 0.3f,
+        Color(0x88365314), Color(0xCC0F1F05), true
     )
     levelIndex >= 10 -> Theme(
         // Gunung salju
@@ -830,7 +860,8 @@ fun DrawScope.drawBoss(b: Boss, ts: Float, cam: Float, time: Float) {
     val trim = when (b.tier) {
         1 -> Color(0xFFB91C1C)
         2 -> GOLD
-        else -> Color(0xFF7DD3FC)      // Yuki Oni: es biru
+        3 -> Color(0xFF7DD3FC)         // Yuki Oni: es biru
+        else -> Color(0xFF4ADE80)      // Oni Gaib: ijo hantu
     }
 
     fun pt(x: Float, y: Float) = Offset(fx + x * f * u, fy + y * u)
@@ -1027,4 +1058,32 @@ fun DrawScope.drawPopSpike(x: Float, y: Float, ts: Float, k: Float) {
         drawPath(spike, INK)
     }
     if (k < 1f) drawCircle(Color(0x88FFFFFF), radius = ts * 0.3f * (1f - k), center = Offset(x + ts / 2, base - ts * 0.2f))
+}
+
+// =====================================================================
+//  JEBAKAN ALAM GAIB
+// =====================================================================
+
+// Per yang nongol dari tanah
+fun DrawScope.drawSpring(x: Float, y: Float, ts: Float, k: Float) {
+    val top = y - ts * 0.7f * k
+    for (i in 0 until 4) {
+        val yy = y - (y - top) * (i + 0.5f) / 4f
+        drawLine(Color(0xFFB0B0B8), Offset(x + ts * 0.25f, yy), Offset(x + ts * 0.75f, yy - ts * 0.06f), strokeWidth = ts * 0.06f)
+    }
+    drawRoundRect(Color(0xFFE11D48), Offset(x + ts * 0.12f, top - ts * 0.1f), Size(ts * 0.76f, ts * 0.14f), CornerRadius(ts * 0.05f))
+}
+
+// Kabut bingung ungu yang muter-muter
+fun DrawScope.drawMist(x: Float, y: Float, ts: Float, time: Float, c: Int, r: Int) {
+    val ph = time * 1.5f + c * 0.7f + r * 1.3f
+    drawCircle(Color(0x33A855F7), radius = ts * 0.75f, center = Offset(x + ts / 2 + sin(ph) * ts * 0.12f, y + ts / 2))
+    drawCircle(Color(0x22E879F9), radius = ts * 0.5f, center = Offset(x + ts / 2, y + ts / 2 + cos(ph) * ts * 0.12f))
+    if ((c + r) % 2 == 0) {
+        drawArc(
+            Color(0x66F0ABFC), ph * 57f, 250f, false,
+            Offset(x + ts * 0.25f, y + ts * 0.25f), Size(ts * 0.5f, ts * 0.5f),
+            style = Stroke(ts * 0.04f, cap = StrokeCap.Round)
+        )
+    }
 }
