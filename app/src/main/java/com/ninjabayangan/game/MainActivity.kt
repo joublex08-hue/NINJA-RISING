@@ -158,7 +158,7 @@ fun NinjaApp() {
             g.update(dt, input, viewW)
             for (e in g.events) {
                 sfx(e)
-                if (e == "die" || e == "hurt") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (e == "die" || e == "hurt" || e == "boom" || e == "bossdown") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             g.events.clear()
             tick++
@@ -252,6 +252,17 @@ fun NinjaApp() {
             ) {
                 Chip("Level ${g.levelIndex + 1}: ${LEVEL_NAMES[g.levelIndex]}")
                 Spacer(Modifier.width(8.dp))
+                if (g.hard) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xDDB91C1C))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("👹 HARD", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 Chip("❤️".repeat(max(0, g.hearts)) + "🖤".repeat(max(0, g.maxHearts - g.hearts)))
                 Spacer(Modifier.width(8.dp))
                 Chip("🪙 ${g.coins}/${g.level.totalCoins}")
@@ -271,6 +282,48 @@ fun NinjaApp() {
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
                     Text("⏸", fontSize = 22.sp, color = Color.White)
+                }
+            }
+        }
+
+        // ===== Darah bos =====
+        if (screen == Screen.PLAYING || screen == Screen.PAUSED) {
+            @Suppress("UNUSED_VARIABLE")
+            val frame = tick
+            val b = game.boss
+            if (b != null && b.active && b.alive) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 58.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "👹 ${b.name}" + if (b.raging) "  — NGAMUK!" else "",
+                        style = TextStyle(
+                            color = if (b.raging) Color(0xFFFF6B6B) else Color.White,
+                            fontWeight = FontWeight.Black, fontSize = 15.sp, shadow = TITLE_SHADOW
+                        )
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(300.dp)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(Color(0xAA000000))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth((b.hp.toFloat() / b.maxHp).coerceIn(0f, 1f))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF7F1D1D), if (b.raging) Color(0xFFFF6B00) else Color(0xFFE11D48))
+                                    )
+                                )
+                        )
+                    }
                 }
             }
         }
@@ -399,50 +452,64 @@ fun MenuScreen(
             Text(
                 "NINJA",
                 style = TextStyle(
-                    fontSize = 44.sp, fontWeight = FontWeight.Black,
+                    fontSize = 38.sp, fontWeight = FontWeight.Black,
                     color = Color(0xFF0B0B0F), shadow = Shadow(Color(0x88FFFFFF), Offset(0f, 0f), 12f)
                 )
             )
             Text(
                 "BAYANGAN",
                 style = TextStyle(
-                    fontSize = 44.sp, fontWeight = FontWeight.Black,
+                    fontSize = 38.sp, fontWeight = FontWeight.Black,
                     color = Color(0xFFE11D48), shadow = TITLE_SHADOW
                 )
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
-                "Pilih level:",
+                "Pilih level:  (👹 = HARD + bos)",
                 style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold, shadow = TITLE_SHADOW)
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in LEVELS.indices) {
-                    val open = i < unlocked
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (open) Color(0xFF0B0B0F) else Color(0x880B0B0F))
-                                .clickable(enabled = open) { onPlay(i) },
-                            contentAlignment = Alignment.Center
-                        ) {
+            for (rowStart in LEVELS.indices step 5) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in rowStart until min(rowStart + 5, LEVELS.size)) {
+                        val open = i < unlocked
+                        val hard = isHardLevel(i)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        when {
+                                            !open -> Color(0x880B0B0F)
+                                            hard -> Color(0xFF7F1D1D)
+                                            else -> Color(0xFF0B0B0F)
+                                        }
+                                    )
+                                    .clickable(enabled = open) { onPlay(i) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    when {
+                                        !open -> "🔒"
+                                        hard -> "👹${i + 1}"
+                                        else -> "${i + 1}"
+                                    },
+                                    color = if (open) Color(0xFFFFD54F) else Color.White,
+                                    fontSize = if (hard && open) 15.sp else 20.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            val st = if (open) starsOf(i) else 0
                             Text(
-                                if (open) "${i + 1}" else "🔒",
-                                color = if (open) Color(0xFFFFD54F) else Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold
+                                "⭐".repeat(st) + "☆".repeat(3 - st),
+                                fontSize = 10.sp,
+                                color = Color(0xFFFFD54F)
                             )
                         }
-                        val st = if (open) starsOf(i) else 0
-                        Text(
-                            "⭐".repeat(st) + "☆".repeat(3 - st),
-                            fontSize = 11.sp,
-                            color = Color(0xFFFFD54F)
-                        )
                     }
                 }
+                Spacer(Modifier.height(4.dp))
             }
         }
 
