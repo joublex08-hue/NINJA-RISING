@@ -419,7 +419,12 @@ class Boss(var x: Float, var footY: Float, val maxHp: Int, val tier: Int) {
 //  LOGIKA GAME
 // =====================================================================
 
-class Game(val levelIndex: Int) {
+class Game(
+    val levelIndex: Int,
+    val bonusHearts: Int = 0,       // dari toko: nyawa ekstra
+    val fastThrow: Boolean = false, // dari toko: shuriken kilat
+    val longShield: Boolean = false // dari toko: kebal lebih lama
+) {
     val level = Level(LEVELS[levelIndex])
 
     // Ukuran kotak tabrakan ninja (dalam satuan kotak peta)
@@ -443,7 +448,7 @@ class Game(val levelIndex: Int) {
     private var throwCool = 0f
     private var knockT = 0f
 
-    val maxHearts = 3
+    val maxHearts = 3 + bonusHearts
     var hearts = maxHearts
     var invT = 0f
     var hits = 0
@@ -455,6 +460,7 @@ class Game(val levelIndex: Int) {
     var time = 0f
     var finished = false
     var camX = 0f
+    var camY = 0f           // 0 = normal, minus = kamera naik ke atas layar
 
     private var respawnX = px
     private var respawnY = py
@@ -609,7 +615,7 @@ class Game(val levelIndex: Int) {
             if (throwCool <= 0f) {
                 shurikens.add(Shuriken(centerX + facing * 0.35f, py + 0.38f, facing * 16f))
                 throwT = 0.2f
-                throwCool = 0.32f
+                throwCool = if (fastThrow) 0.18f else 0.32f
                 events.add("throw")
             }
         }
@@ -672,7 +678,11 @@ class Game(val levelIndex: Int) {
 
     fun snapCamera(viewW: Float) {
         camX = camTarget(viewW)
+        camY = camYTarget()
     }
+
+    // Kamera naik kalau ninja udah deket/lewat atas layar
+    private fun camYTarget(): Float = if (dead) camY else min(0f, py - 2.2f)
 
     private fun camTarget(viewW: Float): Float {
         val maxCam = max(0f, level.width - viewW)
@@ -681,6 +691,10 @@ class Game(val levelIndex: Int) {
 
     private fun updateCamera(dt: Float, viewW: Float) {
         camX += (camTarget(viewW) - camX) * min(1f, dt * 7f)
+        val ty = camYTarget()
+        // Naik cepet biar ninja nggak keluar layar, turunnya lebih halus
+        val k = if (ty < camY) 10f else 5f
+        camY += (ty - camY) * min(1f, dt * k)
     }
 
     // ================== TABRAKAN ==================
@@ -1300,7 +1314,7 @@ class Game(val levelIndex: Int) {
         if (invT > 0f || dead || finished || gameOver) return
         hearts--
         hits++
-        invT = 1.3f
+        invT = if (longShield) 2.1f else 1.3f
         knockT = 0.25f
         vx = (if (centerX < fromX) -1f else 1f) * 7f
         vy = -7f
