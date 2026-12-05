@@ -38,6 +38,9 @@ class SoundEngine {
         sfx["boss"] = buildTrack(seq(intArrayOf(45, 45, 48, 44), 220, 0.24), loop = false)
         sfx["boom"] = buildTrack(noiseSweep(380, 0.4, 0.08), loop = false)
         sfx["blade"] = buildTrack(noiseSweep(170, 0.2, 0.7), loop = false)
+        sfx["spike"] = buildTrack(sweep(1600.0, 700.0, 60, 0.15), loop = false)
+        sfx["bonk"] = buildTrack(sweep(260.0, 120.0, 90, 0.2), loop = false)
+        sfx["troll"] = buildTrack(seq(intArrayOf(79, 78, 77, 76, 74, 76, 79, 83), 70, 0.14), loop = false)
         sfx["bossdown"] = buildTrack(seq(intArrayOf(57, 64, 69, 72, 76, 81, 88), 110, 0.22), loop = false)
     }
 
