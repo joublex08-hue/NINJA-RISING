@@ -78,6 +78,14 @@ fun DrawScope.drawWorld(g: Game) {
         val y = r * ts
         when (t) {
             '#' -> drawGround(g, r, c, x, y, ts)
+            'P' -> if (!g.isBroken(r, c)) drawGround(g, r, c, x, y, ts)   // lantai palsu: mirip tanah asli
+            'I' -> if (g.key(r, c) in g.revealed) drawHiddenBlock(x, y, ts)
+            'N' -> if (g.key(r, c) in g.revealed) drawIceBridge(x, y, ts)
+            'Y' -> if (g.key(r, c) !in g.takenCoins) drawCoin(x, y, ts, g.time, c)   // koin bom nyamar
+            'Q' -> {
+                val st = g.spikeT[g.key(r, c)]
+                if (st != null) drawPopSpike(x, y, ts, (st / 0.12f).coerceIn(0f, 1f))
+            }
             '=' -> drawPlank(x, y, ts)
             '^' -> drawSpikes(x, y, ts)
             'C' -> if (g.key(r, c) !in g.takenCoins) drawCoin(x, y, ts, g.time, c)
@@ -98,6 +106,12 @@ fun DrawScope.drawWorld(g: Game) {
             }
             'O' -> drawTrapdoor(g, r, c, x, y, ts, g.isBroken(r, c))
         }
+    }
+
+    // Gerbang palsu yang kabur
+    for (fg in g.fakeGates) {
+        if (fg.state == 2) continue
+        drawGate(fg.c * ts - cam + fg.ox * ts, fg.r * ts + fg.oy * ts, ts)
     }
 
     // Balok berduri jatuh
@@ -135,6 +149,16 @@ fun DrawScope.drawWorld(g: Game) {
             radius = p.size * ts * (1.6f - a * 0.6f),
             center = Offset(p.x * ts - cam, p.y * ts)
         )
+    }
+
+    // Salju turun
+    if (th.snow) {
+        for (i in 0 until 45) {
+            val speed = 0.06f + (i % 5) * 0.015f
+            val fx = ((i * 97.3f + g.time * 20f * (1 + i % 3) + sin(g.time + i) * 30f - cam * 0.3f) % w + w) % w
+            val fy = ((i * 53.7f / 100f + g.time * speed) % 1f) * h
+            drawCircle(Color.White.copy(alpha = 0.7f), radius = h * (0.004f + (i % 3) * 0.002f), center = Offset(fx, fy))
+        }
     }
 }
 
@@ -180,7 +204,20 @@ fun DrawScope.drawPagoda(x: Float, base: Float, height: Float, color: Color) {
 fun DrawScope.drawGround(g: Game, r: Int, c: Int, x: Float, y: Float, ts: Float) {
     drawRect(INK, Offset(x - 0.5f, y - 0.5f), Size(ts + 1f, ts + 1f))
     val above = g.level.at(r - 1, c)
-    if (above != '#') {
+    if (above != '#' && above != 'P') {
+        if (g.levelIndex >= 10) {
+            // Salju numpuk di atas tanah
+            val cap = Path().apply {
+                moveTo(x - 0.5f, y + ts * 0.12f)
+                quadraticBezierTo(x + ts * 0.25f, y - ts * 0.1f, x + ts * 0.5f, y - ts * 0.04f)
+                quadraticBezierTo(x + ts * 0.75f, y + ts * 0.02f, x + ts + 0.5f, y - ts * 0.06f)
+                lineTo(x + ts + 0.5f, y + ts * 0.14f)
+                quadraticBezierTo(x + ts * 0.5f, y + ts * 0.24f, x - 0.5f, y + ts * 0.12f)
+                close()
+            }
+            drawPath(cap, Color(0xFFE8F1FB))
+            return
+        }
         // Permukaan atas dibikin nggak rata + rumput siluet
         val bump = Path().apply {
             moveTo(x, y + 1f)
@@ -713,7 +750,7 @@ fun DrawScope.drawEnemy(e: Enemy, ts: Float, cam: Float, time: Float) {
 
 class Theme(
     val sky: List<Color>, val sun: Color, val sunGlow: Color, val sunY: Float,
-    val ridge1: Color, val ridge2: Color, val moon: Boolean
+    val ridge1: Color, val ridge2: Color, val moon: Boolean, val snow: Boolean = false
 )
 
 fun themeFor(levelIndex: Int): Theme = when {
@@ -721,7 +758,13 @@ fun themeFor(levelIndex: Int): Theme = when {
         // Merah darah
         listOf(Color(0xFF120000), Color(0xFF450A0A), Color(0xFF991B1B), Color(0xFFF97316)),
         Color(0xFFFF4D4D), Color(0x55FF2D2D), 0.38f,
-        Color(0x887F1D1D), Color(0xCC2A0505), false
+        Color(0x887F1D1D), Color(0xCC2A0505), false, levelIndex >= 10
+    )
+    levelIndex >= 10 -> Theme(
+        // Gunung salju
+        listOf(Color(0xFF0B1E3A), Color(0xFF1E3A8A), Color(0xFF7DA2D6), Color(0xFFE0F2FE)),
+        Color(0xEEF8FAFC), Color(0x44FFFFFF), 0.32f,
+        Color(0x99CBD5E1), Color(0xCC334155), false, true
     )
     levelIndex >= 5 -> Theme(
         // Malam ungu + bulan sabit
@@ -779,7 +822,11 @@ fun DrawScope.drawBoss(b: Boss, ts: Float, cam: Float, time: Float) {
     val u = ts
     val f = b.facing
     val ink = if (b.hitFlash > 0f) Color(0xFF7F1D1D) else INK
-    val trim = if (b.strong) GOLD else Color(0xFFB91C1C)
+    val trim = when (b.tier) {
+        1 -> Color(0xFFB91C1C)
+        2 -> GOLD
+        else -> Color(0xFF7DD3FC)      // Yuki Oni: es biru
+    }
 
     fun pt(x: Float, y: Float) = Offset(fx + x * f * u, fy + y * u)
     fun dir(a: Float) = Offset(sin(a), cos(a))
@@ -937,4 +984,42 @@ fun DrawScope.drawBoss(b: Boss, ts: Float, cam: Float, time: Float) {
             drawCircle(GOLD, radius = u * 0.06f, center = Offset(sx, sy))
         }
     }
+}
+
+// =====================================================================
+//  JEBAKAN TROLL
+// =====================================================================
+
+// Balok gaib yang udah ketahuan
+fun DrawScope.drawHiddenBlock(x: Float, y: Float, ts: Float) {
+    drawRoundRect(INK, Offset(x + 1f, y + 1f), Size(ts - 2f, ts - 2f), CornerRadius(ts * 0.12f))
+    drawRoundRect(Color(0x55FFFFFF), Offset(x + ts * 0.1f, y + ts * 0.1f), Size(ts * 0.8f, ts * 0.8f),
+        CornerRadius(ts * 0.1f), style = Stroke(ts * 0.04f))
+    drawLine(GOLD, Offset(x + ts * 0.5f, y + ts * 0.25f), Offset(x + ts * 0.5f, y + ts * 0.58f),
+        strokeWidth = ts * 0.1f, cap = StrokeCap.Round)
+    drawCircle(GOLD, radius = ts * 0.06f, center = Offset(x + ts * 0.5f, y + ts * 0.75f))
+}
+
+// Jembatan es gaib yang udah diinjek
+fun DrawScope.drawIceBridge(x: Float, y: Float, ts: Float) {
+    drawRoundRect(Color(0x997DD3FC), Offset(x, y), Size(ts, ts * 0.3f), CornerRadius(ts * 0.06f))
+    drawLine(Color(0xCCFFFFFF), Offset(x + ts * 0.1f, y + ts * 0.08f), Offset(x + ts * 0.6f, y + ts * 0.08f),
+        strokeWidth = ts * 0.03f)
+}
+
+// Duri yang tiba-tiba nongol dari tanah
+fun DrawScope.drawPopSpike(x: Float, y: Float, ts: Float, k: Float) {
+    val base = y + ts
+    for (i in 0 until 3) {
+        val sx = x + i * ts / 3f
+        val tip = base - ts * 0.62f * k
+        val spike = Path().apply {
+            moveTo(sx, base + 1f)
+            lineTo(sx + ts / 6f, tip)
+            lineTo(sx + ts / 3f, base + 1f)
+            close()
+        }
+        drawPath(spike, INK)
+    }
+    if (k < 1f) drawCircle(Color(0x88FFFFFF), radius = ts * 0.3f * (1f - k), center = Offset(x + ts / 2, base - ts * 0.2f))
 }
