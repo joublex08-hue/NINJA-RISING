@@ -62,7 +62,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { MENU, SETTINGS, PLAYING, PAUSED, WIN, GAMEOVER }
+enum class Screen { MENU, SETTINGS, SHOP, PLAYING, PAUSED, WIN, GAMEOVER }
+
+// =====================================================================
+//  ISI TOKO
+// =====================================================================
+
+class Skin(val id: String, val name: String, val price: Int, val color: Color)
+
+val SKINS = listOf(
+    Skin("merah", "Syal Merah", 0, Color(0xFFE11D48)),
+    Skin("biru", "Syal Biru", 40, Color(0xFF3B82F6)),
+    Skin("hijau", "Syal Hijau", 40, Color(0xFF22C55E)),
+    Skin("ungu", "Syal Ungu", 70, Color(0xFFA855F7)),
+    Skin("salju", "Syal Salju", 100, Color(0xFFE5E7EB)),
+    Skin("emas", "Syal Emas", 200, Color(0xFFFFC107))
+)
+
+// id, nama, keterangan, harga per tingkat
+class Upgrade(val id: String, val name: String, val desc: String, val prices: List<Int>)
+
+val UPGRADES = listOf(
+    Upgrade("nyawa", "❤️ Nyawa Ekstra", "Tambah 1 hati maksimal", listOf(80, 200)),
+    Upgrade("kilat", "⚡ Shuriken Kilat", "Lempar shuriken lebih cepet", listOf(120)),
+    Upgrade("perisai", "🛡️ Perisai Bayangan", "Kebal lebih lama abis kena", listOf(100))
+)
 
 val TITLE_SHADOW = Shadow(Color(0xAA000000), Offset(3f, 4f), 6f)
 
@@ -93,6 +117,21 @@ fun NinjaApp() {
     var jumpLeft by remember { mutableStateOf(prefs.getBoolean("jumpLeft", false)) }
     var muted by remember { mutableStateOf(prefs.getBoolean("muted", false)) }
 
+    // ---- Dompet & toko ----
+    var wallet by remember {
+        if (!prefs.contains("wallet")) {
+            // Hadiah buat yang udah main sebelum ada toko: 15 koin per bintang
+            var bonus = 0
+            for (i in LEVELS.indices) bonus += prefs.getInt("stars_$i", 0) * 15
+            prefs.edit().putInt("wallet", bonus).apply()
+        }
+        mutableIntStateOf(prefs.getInt("wallet", 0))
+    }
+    var skin by remember { mutableStateOf(prefs.getString("skin", "merah") ?: "merah") }
+    var shopTick by remember { mutableIntStateOf(0) }   // biar layar toko ke-refresh
+    var lastEarned by remember { mutableIntStateOf(0) }
+    SCARF = (SKINS.firstOrNull { it.id == skin } ?: SKINS[0]).color
+
     // ---- Status game ----
     var screen by remember { mutableStateOf(Screen.MENU) }
     var settingsFrom by remember { mutableStateOf(Screen.MENU) }
@@ -108,7 +147,12 @@ fun NinjaApp() {
     }
 
     fun start(i: Int) {
-        game = Game(i)
+        game = Game(
+            i,
+            bonusHearts = prefs.getInt("up_nyawa", 0),
+            fastThrow = prefs.getInt("up_kilat", 0) > 0,
+            longShield = prefs.getInt("up_perisai", 0) > 0
+        )
         game.snapCamera(viewW)
         input.clear()
         screen = Screen.PLAYING
@@ -179,6 +223,9 @@ fun NinjaApp() {
                 val ed = prefs.edit()
                 if (lastStars > prefs.getInt(key, 0)) ed.putInt(key, lastStars)
                 unlocked = min(LEVELS.size, max(unlocked, g.levelIndex + 2))
+                lastEarned = g.coins
+                wallet += g.coins
+                ed.putInt("wallet", wallet)
                 ed.putInt("unlocked", unlocked).apply()
                 input.clear()
                 screen = Screen.WIN
@@ -340,13 +387,55 @@ fun NinjaApp() {
                 unlocked = unlocked,
                 starsOf = { prefs.getInt("stars_$it", 0) },
                 muted = muted,
+                wallet = wallet,
                 onPlay = { start(it) },
+                onShop = { screen = Screen.SHOP },
                 onSettings = { openSettings() },
                 onToggleSound = {
                     muted = !muted
                     prefs.edit().putBoolean("muted", muted).apply()
                 }
             )
+
+            Screen.SHOP -> {
+                @Suppress("UNUSED_VARIABLE")
+                val refresh = shopTick
+                ShopScreen(
+                    wallet = wallet,
+                    skin = skin,
+                    owns = { it.price == 0 || prefs.getBoolean("skin_${it.id}", false) },
+                    levelOf = { prefs.getInt("up_${it.id}", 0) },
+                    onSkin = { s ->
+                        val owned = s.price == 0 || prefs.getBoolean("skin_${s.id}", false)
+                        if (owned) {
+                            skin = s.id
+                            prefs.edit().putString("skin", s.id).apply()
+                            sfx("check")
+                        } else if (wallet >= s.price) {
+                            wallet -= s.price
+                            skin = s.id
+                            prefs.edit().putInt("wallet", wallet).putBoolean("skin_${s.id}", true)
+                                .putString("skin", s.id).apply()
+                            sfx("coin")
+                        } else {
+                            sfx("hurt")
+                        }
+                        shopTick++
+                    },
+                    onUpgrade = { u ->
+                        val lv = prefs.getInt("up_${u.id}", 0)
+                        if (lv < u.prices.size && wallet >= u.prices[lv]) {
+                            wallet -= u.prices[lv]
+                            prefs.edit().putInt("wallet", wallet).putInt("up_${u.id}", lv + 1).apply()
+                            sfx("heart")
+                        } else {
+                            sfx("hurt")
+                        }
+                        shopTick++
+                    },
+                    onBack = { screen = Screen.MENU }
+                )
+            }
 
             Screen.SETTINGS -> SettingsScreen(
                 btnScale = btnScale,
@@ -403,6 +492,11 @@ fun NinjaApp() {
                     color = Color.White,
                     fontSize = 16.sp
                 )
+                Text(
+                    "+$lastEarned koin masuk dompet  (total 🪙 $wallet)",
+                    color = Color(0xFFFFD54F),
+                    fontSize = 14.sp
+                )
                 if (game.levelIndex + 1 < LEVELS.size) {
                     BigButton("LEVEL ${game.levelIndex + 2} ▶") { start(game.levelIndex + 1) }
                 } else {
@@ -444,7 +538,9 @@ fun MenuScreen(
     unlocked: Int,
     starsOf: (Int) -> Int,
     muted: Boolean,
+    wallet: Int,
     onPlay: (Int) -> Unit,
+    onShop: () -> Unit,
     onSettings: () -> Unit,
     onToggleSound: () -> Unit
 ) {
@@ -524,6 +620,7 @@ fun MenuScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             BigButton("▶ MAIN") { onPlay(min(unlocked, LEVELS.size) - 1) }
+            BigButton("🛒 TOKO  (🪙 $wallet)", color = Color(0xFFE11D48), textColor = Color.White) { onShop() }
             BigButton("⚙ PENGATURAN", color = Color(0xFF0B0B0F), textColor = Color.White) { onSettings() }
             BigButton(
                 if (muted) "🔇 SUARA MATI" else "🔊 SUARA NYALA",
@@ -620,6 +717,147 @@ fun SettingsScreen(
                     Pose(0.1f, 0.06f, -0.1f, 0.06f, 0.2f, -0.12f, 0.02f, 0.15f), 0f
                 )
                 drawControls(controlsLayout(size.width, size.height, btnScale, jumpLeft), btnAlpha, null)
+            }
+        }
+    }
+}
+
+// =====================================================================
+//  LAYAR TOKO
+// =====================================================================
+
+@Composable
+fun ShopScreen(
+    wallet: Int,
+    skin: String,
+    owns: (Skin) -> Boolean,
+    levelOf: (Upgrade) -> Int,
+    onSkin: (Skin) -> Unit,
+    onUpgrade: (Upgrade) -> Unit,
+    onBack: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xF0121018))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 28.dp, vertical = 16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🛒 TOKO NINJA", color = Color(0xFFFFD54F), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                Chip("🪙 $wallet")
+                Spacer(Modifier.width(12.dp))
+                Button(
+                    onClick = onBack,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF455A64))
+                ) { Text("✕ TUTUP", color = Color.White, fontWeight = FontWeight.Bold) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxSize()) {
+                // ---- Kiri: syal ----
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("🧣 Warna Syal", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    for (rowStart in SKINS.indices step 3) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (i in rowStart until min(rowStart + 3, SKINS.size)) {
+                                val s = SKINS[i]
+                                val owned = owns(s)
+                                val using = s.id == skin
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (using) Color(0xFF3F2A00) else Color(0xFF1E1B2A))
+                                        .clickable { onSkin(s) }
+                                        .padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Canvas(modifier = Modifier.size(54.dp)) {
+                                        SCARF = s.color
+                                        drawNinja(
+                                            size.width * 0.5f, size.height * 0.95f, size.height / 2.4f, 1f,
+                                            Pose(0.1f, 0.06f, -0.1f, 0.06f, 0.2f, -0.12f, 0.02f, 0.4f), 0f
+                                        )
+                                        SCARF = (SKINS.firstOrNull { it.id == skin } ?: SKINS[0]).color
+                                    }
+                                    Text(s.name, color = Color.White, fontSize = 12.sp)
+                                    Text(
+                                        when {
+                                            using -> "✔ DIPAKAI"
+                                            owned -> "PAKAI"
+                                            else -> "🪙 ${s.price}"
+                                        },
+                                        color = when {
+                                            using -> Color(0xFF4ADE80)
+                                            owned -> Color.White
+                                            wallet >= s.price -> Color(0xFFFFD54F)
+                                            else -> Color(0xFF9CA3AF)
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.width(16.dp))
+                // ---- Kanan: upgrade ----
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("⬆️ Upgrade", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    for (u in UPGRADES) {
+                        val lv = levelOf(u)
+                        val maxed = lv >= u.prices.size
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF1E1B2A))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    u.name + if (u.prices.size > 1) "  ($lv/${u.prices.size})" else "",
+                                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp
+                                )
+                                Text(u.desc, color = Color(0xFFB0B0C0), fontSize = 12.sp)
+                            }
+                            if (maxed) {
+                                Text("✔ PUNYA", color = Color(0xFF4ADE80), fontWeight = FontWeight.Bold)
+                            } else {
+                                val price = u.prices[lv]
+                                Button(
+                                    onClick = { onUpgrade(u) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (wallet >= price) Color(0xFFFFD54F) else Color(0xFF4B5563)
+                                    )
+                                ) {
+                                    Text("🪙 $price", color = Color.Black, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "Koin didapet dari namatin level. Level yang ditamatin ulang juga dapet koin lagi!",
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 11.sp
+                    )
+                }
             }
         }
     }
