@@ -41,6 +41,7 @@ class SoundEngine {
         sfx["spike"] = buildTrack(sweep(1600.0, 700.0, 60, 0.15), loop = false)
         sfx["bonk"] = buildTrack(sweep(260.0, 120.0, 90, 0.2), loop = false)
         sfx["troll"] = buildTrack(seq(intArrayOf(79, 78, 77, 76, 74, 76, 79, 83), 70, 0.14), loop = false)
+        sfx["spring"] = buildTrack(sweep(180.0, 1400.0, 260, 0.2), loop = false)
         sfx["bossdown"] = buildTrack(seq(intArrayOf(57, 64, 69, 72, 76, 81, 88), 110, 0.22), loop = false)
     }
 
