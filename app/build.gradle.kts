@@ -21,8 +21,24 @@ android {
         applicationId = "com.ninjabayangan.game"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "4.2"
+        versionCode = 10
+        versionName = "5.2"
+    }
+
+    // Kunci tetap biar APK baru bisa langsung di-update tanpa uninstall
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("ninja.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures {
