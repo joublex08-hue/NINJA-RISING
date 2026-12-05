@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -20,7 +21,8 @@ import kotlin.math.min
 import kotlin.math.sin
 
 val INK = Color(0xFF0B0B0F)
-val SCARF = Color(0xFFE11D48)
+// Warna syal ninja (bisa diganti dari toko)
+var SCARF = Color(0xFFE11D48)
 val GOLD = Color(0xFFFFC83D)
 
 // =====================================================================
@@ -68,6 +70,8 @@ fun DrawScope.drawWorld(g: Game) {
     // Kabut tipis di depan gunung
     drawRect(Color(0x22000000), topLeft = Offset(0f, h * 0.8f), size = Size(w, h * 0.2f))
 
+    // Dunia game digeser ke bawah kalau kamera naik ngikutin ninja
+    translate(top = -g.camY * ts) {
     // Peta
     val firstCol = floor(g.camX).toInt() - 1
     val lastCol = firstCol + (w / ts).toInt() + 3
@@ -150,6 +154,7 @@ fun DrawScope.drawWorld(g: Game) {
             center = Offset(p.x * ts - cam, p.y * ts)
         )
     }
+    } // akhir translate kamera
 
     // Salju turun
     if (th.snow) {
