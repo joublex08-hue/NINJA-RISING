@@ -81,7 +81,13 @@ fun NinjaApp() {
     DisposableEffect(Unit) { onDispose { sound?.release() } }
 
     // ---- Data yang disimpan ----
-    var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked", 1)) }
+    var unlocked by remember {
+        // Level yang udah pernah ditamatin otomatis ngebuka level berikutnya
+        // (biar yang udah tamat level 10 langsung kebuka level 11)
+        var u = prefs.getInt("unlocked", 1)
+        for (i in LEVELS.indices) if (prefs.getInt("stars_$i", 0) > 0) u = max(u, i + 2)
+        mutableIntStateOf(min(u, LEVELS.size))
+    }
     var btnScale by remember { mutableFloatStateOf(prefs.getFloat("btnScale", 1f)) }
     var btnAlpha by remember { mutableFloatStateOf(prefs.getFloat("btnAlpha", 0.45f)) }
     var jumpLeft by remember { mutableStateOf(prefs.getBoolean("jumpLeft", false)) }
@@ -158,7 +164,7 @@ fun NinjaApp() {
             g.update(dt, input, viewW)
             for (e in g.events) {
                 sfx(e)
-                if (e == "die" || e == "hurt" || e == "boom" || e == "bossdown") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (e == "die" || e == "hurt" || e == "boom" || e == "bossdown" || e == "bonk") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             g.events.clear()
             tick++
@@ -452,14 +458,14 @@ fun MenuScreen(
             Text(
                 "NINJA",
                 style = TextStyle(
-                    fontSize = 38.sp, fontWeight = FontWeight.Black,
+                    fontSize = 30.sp, fontWeight = FontWeight.Black,
                     color = Color(0xFF0B0B0F), shadow = Shadow(Color(0x88FFFFFF), Offset(0f, 0f), 12f)
                 )
             )
             Text(
                 "BAYANGAN",
                 style = TextStyle(
-                    fontSize = 38.sp, fontWeight = FontWeight.Black,
+                    fontSize = 30.sp, fontWeight = FontWeight.Black,
                     color = Color(0xFFE11D48), shadow = TITLE_SHADOW
                 )
             )
@@ -477,7 +483,7 @@ fun MenuScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(40.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
                                         when {
@@ -496,20 +502,20 @@ fun MenuScreen(
                                         else -> "${i + 1}"
                                     },
                                     color = if (open) Color(0xFFFFD54F) else Color.White,
-                                    fontSize = if (hard && open) 15.sp else 20.sp,
+                                    fontSize = if (hard && open) 13.sp else 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             val st = if (open) starsOf(i) else 0
                             Text(
                                 "⭐".repeat(st) + "☆".repeat(3 - st),
-                                fontSize = 10.sp,
+                                fontSize = 9.sp,
                                 color = Color(0xFFFFD54F)
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
             }
         }
 
