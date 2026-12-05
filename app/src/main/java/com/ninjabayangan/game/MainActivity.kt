@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -62,7 +63,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { MENU, SETTINGS, SHOP, PLAYING, PAUSED, WIN, GAMEOVER }
+enum class Screen { INTRO, MENU, SETTINGS, SHOP, PLAYING, PAUSED, WIN, GAMEOVER }
 
 // =====================================================================
 //  ISI TOKO
@@ -133,7 +134,8 @@ fun NinjaApp() {
     SCARF = (SKINS.firstOrNull { it.id == skin } ?: SKINS[0]).color
 
     // ---- Status game ----
-    var screen by remember { mutableStateOf(Screen.MENU) }
+    var screen by remember { mutableStateOf(Screen.INTRO) }   // mulai dari intro JOUBLEX 00
+    var introT by remember { mutableFloatStateOf(0f) }
     var settingsFrom by remember { mutableStateOf(Screen.MENU) }
     var game by remember { mutableStateOf(Game(0)) }
     val input = remember { Input() }
@@ -188,7 +190,25 @@ fun NinjaApp() {
 
     // Musik
     LaunchedEffect(screen, muted, foreground) {
-        sound?.setMusic(foreground && !muted && screen != Screen.PAUSED)
+        sound?.setMusic(foreground && !muted && screen != Screen.PAUSED && screen != Screen.INTRO)
+    }
+
+    // Animasi intro JOUBLEX 00
+    LaunchedEffect(screen) {
+        if (screen != Screen.INTRO) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        var step = 0
+        while (true) {
+            val now = withFrameNanos { it }
+            introT = (now - start) / 1_000_000_000f
+            if (step == 0 && introT > 0.05f) { sfx("throw"); step = 1 }
+            if (step == 1 && introT > 0.75f) { sfx("slash"); step = 2 }
+            if (step == 2 && introT > 1.0f) { sfx("bossdown"); step = 3 }
+            if (introT > 3.6f) {
+                screen = Screen.MENU
+                break
+            }
+        }
     }
 
     // Game loop
@@ -417,6 +437,8 @@ fun NinjaApp() {
 
         // ===== Layar-layar =====
         when (screen) {
+            Screen.INTRO -> IntroScreen(introT) { screen = Screen.MENU }
+
             Screen.MENU -> MenuScreen(
                 unlocked = unlocked,
                 starsOf = { prefs.getInt("stars_$it", 0) },
@@ -757,6 +779,107 @@ fun SettingsScreen(
                 drawControls(controlsLayout(size.width, size.height, btnScale, jumpLeft), btnAlpha, null)
             }
         }
+    }
+}
+
+// =====================================================================
+//  INTRO: JOUBLEX 00
+// =====================================================================
+
+@Composable
+fun IntroScreen(t: Float, onSkip: () -> Unit) {
+    val fadeOut = ((3.6f - t) / 0.6f).coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable { onSkip() },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // 1. Shuriken terbang dari kiri ke tengah
+            if (t < 1.0f) {
+                val k = (t / 0.75f).coerceIn(0f, 1f)
+                val ease = 1f - (1f - k) * (1f - k)
+                val a = if (t < 0.75f) 1f else ((1.0f - t) / 0.25f).coerceIn(0f, 1f)
+                drawShuriken(
+                    -w * 0.1f + (w * 0.6f) * ease, h * 0.42f, h * 0.06f, t * 25f,
+                    Color(0xFFE5E7EB).copy(alpha = a)
+                )
+            }
+            // 2. Tebasan pedang merah
+            if (t > 0.72f) {
+                val k = ((t - 0.72f) / 0.18f).coerceIn(0f, 1f)
+                val a = ((2.2f - t) / 0.7f).coerceIn(0f, 1f)
+                val p1 = Offset(w * 0.12f, h * 0.78f)
+                val p2 = Offset(w * 0.88f, h * 0.18f)
+                val end = p1 + (p2 - p1) * k
+                drawLine(Color(0xFFE11D48).copy(alpha = a), p1, end, strokeWidth = h * 0.014f)
+                drawLine(Color.White.copy(alpha = a * 0.8f), p1, end, strokeWidth = h * 0.004f)
+            }
+            // Kilatan putih pas tebasan
+            if (t in 0.75f..0.95f) {
+                drawRect(Color.White.copy(alpha = (0.95f - t) / 0.2f * 0.6f))
+            }
+            // 3. Garis bawah nama
+            if (t > 1.1f) {
+                val k = ((t - 1.1f) / 0.4f).coerceIn(0f, 1f)
+                val lw = w * 0.36f * k
+                drawLine(
+                    Color(0xFFE11D48).copy(alpha = fadeOut),
+                    Offset(w / 2 - lw / 2, h * 0.585f), Offset(w / 2 + lw / 2, h * 0.585f),
+                    strokeWidth = h * 0.008f
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val k = ((t - 0.85f) / 0.35f).coerceIn(0f, 1f)
+            val scale = 1.6f - 0.6f * (1f - (1f - k) * (1f - k))
+            Text(
+                "JOUBLEX 00",
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = k * fadeOut
+                },
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = 52.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 6.sp,
+                    shadow = Shadow(Color(0xFFE11D48), Offset(0f, 0f), 24f)
+                )
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "mempersembahkan",
+                modifier = Modifier.graphicsLayer {
+                    alpha = ((t - 1.5f) / 0.4f).coerceIn(0f, 1f) * fadeOut
+                },
+                color = Color(0xFFB0B0C0),
+                fontSize = 15.sp,
+                letterSpacing = 3.sp
+            )
+            Text(
+                "🥷 NINJA BAYANGAN",
+                modifier = Modifier.graphicsLayer {
+                    alpha = ((t - 1.8f) / 0.4f).coerceIn(0f, 1f) * fadeOut
+                },
+                color = Color(0xFFFFD54F),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Text(
+            "ketuk buat skip",
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            color = Color(0x66FFFFFF),
+            fontSize = 11.sp
+        )
     }
 }
 
