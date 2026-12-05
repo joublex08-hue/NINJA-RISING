@@ -34,6 +34,11 @@ class SoundEngine {
         sfx["crumble"] = buildTrack(noiseSweep(260, 0.25, 0.15), loop = false)
         sfx["rumble"] = buildTrack(sweep(90.0, 60.0, 250, 0.22), loop = false)
         sfx["gameover"] = buildTrack(seq(intArrayOf(69, 65, 62, 57), 230, 0.2), loop = false)
+        sfx["walljump"] = buildTrack(sweep(420.0, 980.0, 110, 0.15), loop = false)
+        sfx["boss"] = buildTrack(seq(intArrayOf(45, 45, 48, 44), 220, 0.24), loop = false)
+        sfx["boom"] = buildTrack(noiseSweep(380, 0.4, 0.08), loop = false)
+        sfx["blade"] = buildTrack(noiseSweep(170, 0.2, 0.7), loop = false)
+        sfx["bossdown"] = buildTrack(seq(intArrayOf(57, 64, 69, 72, 76, 81, 88), 110, 0.22), loop = false)
     }
 
     // Suara "wush" / "brak" dari derau
