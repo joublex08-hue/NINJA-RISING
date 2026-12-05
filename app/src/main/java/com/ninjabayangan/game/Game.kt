@@ -16,12 +16,16 @@ import kotlin.random.Random
 //  E  = musuh samurai           A  = pelontar panah
 //  V  = balok berduri jatuh     X  = tanah rapuh (ambruk kalau diinjek)
 //  O  = pintu jebakan (kebuka sendiri pas didekatin)
+//  B  = bos (cuma di level HARD)
 // =====================================================================
 
 val LEVEL_NAMES = listOf(
-    "Belajar Lari", "Jurang & Duri", "Menara Bayangan",
-    "Hutan Panah", "Kuil Jebakan", "Benteng Bayangan"
+    "Belajar Lari", "Jurang & Duri", "Menara Bayangan", "Hutan Panah", "Kuil Jebakan",
+    "Benteng Bayangan", "Tebing Kembar", "Hutan Bambu", "Gua Bulan", "Istana Oni"
 )
+
+// Level kelipatan 5 = HARD + ada bos di ujungnya
+fun isHardLevel(i: Int) = (i + 1) % 5 == 0
 
 val LEVELS: List<List<String>> = listOf(
     // Level 1: Belajar lari & lompat
@@ -76,18 +80,18 @@ val LEVELS: List<List<String>> = listOf(
         "#################################XXXX############################################OO################################XXX############",
         "#################################....############################################..################################...############"
     ),
-    // Level 5: Kuil Jebakan
+    // Level 5: Kuil Jebakan (HARD + BOS)
     listOf(
-        ".",
-        ".",
-        ".",
-        ".........V..V..V.....................................................V...........................V..V",
-        "...............................................................E",
-        "...............................................................===...===................................................=",
-        "....................CCCCCCCCCCCC..................A..................................................................X.....X.......A",
-        "..S................................K........A.....#...E....E...^^^^^^^^^...K.H................A....^^...E...E...K..............A...#............F",
-        "####################XXXXXXXXXXXX########OO#####OO###############################XXX##OO##XXX########################........###########OOO############",
-        "####################............########..#####..###############################...##..##...########################........###########...############"
+        ".....................................................................................................................................................................#",
+        ".....................................................................................................................................................................#",
+        ".....................................................................................................................................................................#",
+        "........V.V.V.V.........V...........................................V.............................V.V............................V...................................#",
+        ".................................................................E.....E.........................................................................#...................#",
+        ".................................................................===...===............................................X..........................#...................#",
+        "..................CCCCCCCCCCCC.................A...............................................A...................X.....X.......................#...................#",
+        "..S..............................K.......A.....#.......E..E..E...^^^^^^^^^...K..............A..#...^^...E..E..A..............^^^...E......K.H....#..............B..F.#",
+        "##################XXXXXXXXXXXX#######OO#####OO####OO############################XXX#OO#XXX########################........##########################################################",
+        "##################............#######..#####..####..############################...#..#...########################........##########################################################"
     ),
     // Level 6: Benteng Bayangan
     listOf(
@@ -101,6 +105,58 @@ val LEVELS: List<List<String>> = listOf(
         "..S......E...A.................K....#......A.......^^^^...E...E...E...K.H...............A...#...A...............K...^^^^^^^^.........E..E...A...............H..E.....F",
         "######################XXXXXX###########OO#####OO###########################..........##############XXXX#OO#XXX##################################OO#XXX#OO#################",
         "######################......###########..#####..###########################..........##############....#..#...##################################..#...#..#################"
+    ),
+    // Level 7: Tebing Kembar
+    listOf(
+        "..............................................C",
+        "..........C...................................#.......................#..................C",
+        "..........#.........#............C............#...................#...#..................#.........#",
+        "..........#.........#............#............#...V...............#...#..................#.........#",
+        ".........C#.........#............#............#...............#...#...#...............#..#.........#",
+        "..........#.........#............#............#...............#...#...#...............#..#.........#",
+        ".........C#.........#............#............#...............#...#...#...............#..#.........#",
+        "..S.......#.........#^^^^........#......K.....#........E......#...#...#^^^^^^..K......#..#.....A...#....E.....H.......F",
+        "##############################...#...##############################################...#..#.##################################",
+        "##############################...#...##############################################...#..#.##################################"
+    ),
+    // Level 8: Hutan Bambu
+    listOf(
+        ".",
+        "...................................................#..........................#",
+        "...................#...............................#..........................#...........................#.....................#",
+        ".............V.V...#..............#...........V....#......................#...#.....V.....................#.....................#..V",
+        "...................#..............#................#......................#...#........................#..#.....................#",
+        "...................#..............#................#.....==...............#...#........................#..#.....................#",
+        "..................A#..............#................#..............A.......#...#........................#..#.....................#",
+        "..S......E.........#...E...E......#.....K..........#^^^^.E....A...#...K...#^^^#...E..E.......A.........#..#....K.H....E..E..E...#^^^^^..........F",
+        "###############################...#..#######XXXXX#########################################OO####OO###..#..#.##########################################",
+        "###############################...#..#######.....#########################################..####..###..#..#.##########################################"
+    ),
+    // Level 9: Gua Bulan
+    listOf(
+        ".",
+        ".....................#.....................................................................#......#",
+        ".................#...#..............................#......................................#......#.............E..............................#",
+        ".................#...#................#......V.V....#......................................#...#..#.............===..V.V.V.....................#",
+        ".................#...#................#.............#......................................#...#..#........E...................................#",
+        ".................#...#................#..X..........#......................................#...#..#........===.................................#",
+        "........CCCCCC...#...#.............X..#............A#...........................A..........#...#..#............................................#",
+        "..S..............#...#A...E...K.......#.......E.....#^^^^...K...............A...#...E..E...#...#..#..K.H...^^^^^^^^^....................E..A...#..........F",
+        "########XXXXXX####OO##############....#....####################XXXX#OO#XXXX#################...#..##########################OO#XXX#OO###########################",
+        "########......####..##############....#....####################....#..#....#################...#..##########################..#...#..###########################"
+    ),
+    // Level 10: Istana Oni (HARD + BOS)
+    listOf(
+        ".......................................................................................................................................................................................................#",
+        ".......................#..........................................................................#....................................................................................................#",
+        ".......................#........................................#..........................#......#.........................E..................................................#.......................#",
+        "..............V.V......#..V........V............................V..........................#..V...#............V............===...........#........V...........................#.......................#",
+        ".......................#........E............................#..#..........................#......#....................E..................#....................................#.......................#",
+        ".......................#......========.......................#..#..X.......................#......#....................===................#..X.................................#.......................#",
+        ".......................#......................A..............#..#.........................A#......#....................................X..#.............A......................#.......................#",
+        "..S.....E..E.......A...#^^^^^...........K.....#.....A........#..#.......E..E..E..A...K.H...#^^^^^^#................A...^^^^^^^^^^..K......#......E.E.E..#......A........K.H....#..................B..F.#",
+        "##############################XXXXXXXX#####OO####OO####OO##..#..#....################################XXXX#OO#XXXX#####################....#...#############OO#####OO###################################################",
+        "##############################........#####..####..####..##..#..#....################################....#..#....#####################....#...#############..#####..###################################################"
     )
 )
 
@@ -118,6 +174,7 @@ class Level(rows: List<String>) {
     val launcherSpots = ArrayList<Pair<Int, Int>>()
     val dropperSpots = ArrayList<Pair<Int, Int>>()
     val trapdoorSpots = ArrayList<Pair<Int, Int>>()
+    var bossSpawn: Pair<Int, Int>? = null
 
     init {
         for (r in 0 until height) for (c in 0 until width) {
@@ -135,6 +192,10 @@ class Level(rows: List<String>) {
                 }
                 'V' -> {
                     dropperSpots.add(r to c)
+                    grid[r][c] = '.'
+                }
+                'B' -> {
+                    bossSpawn = r to c
                     grid[r][c] = '.'
                 }
                 'A' -> launcherSpots.add(r to c)
@@ -210,6 +271,56 @@ class Dropper(val r: Int, val c: Int) {
     var t = 0f
 }
 
+// Gelombang kejut dari bos (harus dilompatin)
+class Wave(var x: Float, val y: Float, val vx: Float) {
+    var life = 2.5f
+}
+
+// Pisau berputar yang dilempar bos
+class Blade(var x: Float, var y: Float, val vx: Float, val vy: Float) {
+    var life = 3f
+    var spin = 0f
+}
+
+class Boss(var x: Float, var footY: Float, val maxHp: Int, val strong: Boolean) {
+    val homeX = x
+    val groundY = footY
+    var hp = maxHp
+    var alive = true
+    var active = false
+    // 0 diam, 1 jalan, 2 ancang loncat, 3 di udara, 4 ancang lempar,
+    // 5 ancang nyeruduk, 6 nyeruduk, 7 jeda, 8 pusing
+    var state = 0
+    var t = 0f
+    var vx = 0f
+    var vy = 0f
+    var facing = -1f
+    var hitFlash = 0f
+    var inv = 0f
+    var walk = 0f
+    var nextMove = 0
+    var arenaL = 0f
+    var arenaR = 0f
+    val halfW = 0.8f
+    val height = 2.2f
+    val raging get() = hp * 2 <= maxHp
+    val name get() = if (strong) "RAJA ONI" else "SHOGUN ONI"
+
+    fun reset() {
+        x = homeX
+        footY = groundY
+        hp = maxHp
+        active = false
+        state = 0
+        t = 0f
+        vx = 0f
+        vy = 0f
+        inv = 0f
+        hitFlash = 0f
+        nextMove = 0
+    }
+}
+
 // =====================================================================
 //  LOGIKA GAME
 // =====================================================================
@@ -230,6 +341,8 @@ class Game(val levelIndex: Int) {
     private var coyote = 0f
     private var jumpBuf = 0f
     private var airJumps = 1
+    var wallSide = 0            // -1 nempel tembok kiri, 1 kanan, 0 nggak nempel
+    private var wallLock = 0f
     var flipT = 0f
     var runPhase = 0f
     var throwT = 0f
@@ -262,6 +375,22 @@ class Game(val levelIndex: Int) {
     val droppers = level.dropperSpots.map { (r, c) -> Dropper(r, c) }
     val arrows = ArrayList<Arrow>()
     val shurikens = ArrayList<Shuriken>()
+    val waves = ArrayList<Wave>()
+    val blades = ArrayList<Blade>()
+
+    val hard = isHardLevel(levelIndex)
+    val boss: Boss? = level.bossSpawn?.let { (r, c) ->
+        val strong = levelIndex >= 9
+        Boss(c + 0.5f, r + 1f, if (strong) 18 else 12, strong).also { b ->
+            var l = c
+            while (l > 0 && !solid0(r, l - 1)) l--
+            var rr = c
+            while (rr < level.width - 1 && !solid0(r, rr + 1)) rr++
+            b.arenaL = l.toFloat()
+            b.arenaR = rr + 1f
+        }
+    }
+    private fun solid0(r: Int, c: Int) = level.at(r, c) == '#'
 
     // Tanah rapuh & pintu jebakan: kunci = r * width + c
     val crumbleT = HashMap<Int, Float>()        // lama diinjek
@@ -301,17 +430,26 @@ class Game(val levelIndex: Int) {
         if (knockT > 0f) knockT -= dt
         if (throwT > 0f) throwT -= dt
         if (throwCool > 0f) throwCool -= dt
+        if (wallLock > 0f) wallLock -= dt
+
+        // ---- Cek nempel tembok (buat wall jump) ----
+        wallSide = 0
+        if (!onGround && knockT <= 0f) {
+            if (touchingWall(-1)) wallSide = -1
+            else if (touchingWall(1)) wallSide = 1
+        }
+        val pushingWall = (wallSide == -1 && input.left) || (wallSide == 1 && input.right)
 
         // ---- Gerak kiri kanan ----
         val target = when {
-            knockT > 0f -> vx
+            knockT > 0f || wallLock > 0f -> vx
             input.right && !input.left -> SPEED
             input.left && !input.right -> -SPEED
             else -> 0f
         }
-        val accel = if (onGround) 55f else 32f
+        val accel = if (onGround) 55f else 40f
         vx = approach(vx, target, accel * dt)
-        if (knockT <= 0f) {
+        if (knockT <= 0f && wallLock <= 0f) {
             if (target > 0f) facing = 1f
             if (target < 0f) facing = -1f
         }
@@ -330,6 +468,18 @@ class Game(val levelIndex: Int) {
                 coyote = 0f
                 jumpBuf = 0f
                 events.add("jump")
+            } else if (wallSide != 0) {
+                // Wall jump: mantul dari tembok
+                vy = -JUMP * 0.95f
+                vx = -wallSide * 5.5f
+                facing = -wallSide.toFloat()
+                wallLock = 0.12f
+                airJumps = 1
+                jumpBuf = 0f
+                flipT = 0f
+                events.add("walljump")
+                puff(if (wallSide < 0) px else px + w, py + h * 0.5f, 5)
+                wallSide = 0
             } else if (airJumps > 0) {
                 vy = -JUMP * 0.9f
                 airJumps--
@@ -354,6 +504,15 @@ class Game(val levelIndex: Int) {
 
         vy = min(vy + G * dt, 20f)
         if (flipT > 0f) flipT -= dt
+        // Merosot pelan kalau nempel tembok sambil nahan arah ke tembok
+        if (wallSide != 0 && pushingWall && vy > 3f) {
+            vy = 3f
+            facing = wallSide.toFloat()
+            if (Random.nextFloat() < dt * 12f) {
+                particles.add(Particle(if (wallSide < 0) px else px + w, py + h, 0f, -1f, 0.3f, 0.08f))
+            }
+        }
+        if (!pushingWall) wallSide = 0
 
         // ---- Gerak + tabrakan ----
         px += vx * dt
@@ -383,8 +542,12 @@ class Game(val levelIndex: Int) {
         updateDroppers(dt)
         updateEnemies(dt, prevBottom)
         updateShurikens(dt)
+        updateBoss(dt, prevBottom)
+        updateWaves(dt)
+        updateBlades(dt)
 
-        if (!dead && centerX >= level.finishCol + 0.3f) {
+        val bossDone = boss == null || !boss.alive
+        if (!dead && bossDone && centerX >= level.finishCol + 0.3f) {
             finished = true
             events.add("win")
         }
@@ -408,6 +571,15 @@ class Game(val levelIndex: Int) {
     }
 
     // ================== TABRAKAN ==================
+
+    private fun touchingWall(side: Int): Boolean {
+        val c = if (side < 0) floor(px - 0.06f).toInt() else floor(px + w + 0.06f).toInt()
+        if (c < 0 || c >= level.width) return false
+        val top = floor(py + 0.15f).toInt()
+        val bottom = floor(py + h - 0.15f).toInt()
+        for (r in top..bottom) if (solid(r, c)) return true
+        return false
+    }
 
     private fun resolveX() {
         val top = floor(py).toInt()
@@ -549,8 +721,8 @@ class Game(val levelIndex: Int) {
             if (l.warn > 0f) {
                 l.warn -= dt
                 if (l.warn <= 0f) {
-                    arrows.add(Arrow(l.c + 0.5f + l.aim * 0.6f, ly, l.aim * 11f))
-                    l.cool = 1.7f + Random.nextFloat() * 0.6f
+                    arrows.add(Arrow(l.c + 0.5f + l.aim * 0.6f, ly, l.aim * (if (hard) 13f else 11f)))
+                    l.cool = (if (hard) 1.15f else 1.7f) + Random.nextFloat() * 0.6f
                     events.add("arrow")
                 }
             } else if (inRange && l.cool <= 0f) {
@@ -636,9 +808,9 @@ class Game(val levelIndex: Int) {
                     if (seen) e.facing = if (dx < 0f) -1f else 1f
                     if (seen && abs(dx) < 1.15f) {
                         e.state = 2
-                        e.t = 0.35f
+                        e.t = if (hard) 0.26f else 0.35f
                     } else {
-                        val sp = if (e.state == 1) 3.2f else 1.5f
+                        val sp = if (e.state == 1) (if (hard) 3.9f else 3.2f) else 1.5f
                         val nx = e.x + e.facing * sp * dt
                         val front = nx + e.facing * 0.35f
                         val wall = solid(floor(e.footY - 0.5f).toInt(), floor(front).toInt())
@@ -721,7 +893,209 @@ class Game(val levelIndex: Int) {
                     break
                 }
             }
+            val b = boss
+            if (!hitSomething && b != null && b.alive && b.active &&
+                abs(s.x - b.x) < b.halfW && s.y > b.footY - b.height && s.y < b.footY
+            ) {
+                damageBoss(b, if (b.state == 8) 2 else 1)
+                hitSomething = true
+            }
             if (hitSomething) it.remove()
+        }
+    }
+
+    // ================== BOS ==================
+
+    private fun updateBoss(dt: Float, prevBottom: Float) {
+        val b = boss ?: return
+        if (!b.alive) return
+        if (b.hitFlash > 0f) b.hitFlash -= dt
+        if (b.inv > 0f) b.inv -= dt
+        if (!b.active) {
+            if (centerX > b.arenaL + 0.8f && py + h > b.footY - 3f) {
+                b.active = true
+                b.state = 7
+                b.t = 1.0f
+                events.add("boss")
+            }
+            return
+        }
+        val rage = b.raging
+        val spd = if (rage) 1.3f else 1f
+        val dx = centerX - b.x
+        when (b.state) {
+            1 -> {
+                b.facing = if (dx < 0f) -1f else 1f
+                if (abs(dx) > 1.2f) {
+                    b.x += b.facing * 2.4f * spd * dt
+                    b.walk += 2.4f * spd * dt * 1.6f
+                }
+                b.t -= dt
+                if (b.t <= 0f) {
+                    when (b.nextMove % 3) {
+                        0 -> { b.state = 2; b.t = if (rage) 0.3f else 0.45f }
+                        1 -> { b.state = 4; b.t = if (rage) 0.35f else 0.5f }
+                        else -> { b.state = 5; b.t = if (rage) 0.5f else 0.75f }
+                    }
+                    b.nextMove++
+                }
+            }
+            2 -> {
+                b.t -= dt
+                if (b.t <= 0f) {
+                    b.state = 3
+                    b.vy = -16f
+                    // Lompat ke arah ninja (waktu terbang ~1 detik)
+                    b.vx = (dx).coerceIn(-9f, 9f)
+                    b.facing = if (dx < 0f) -1f else 1f
+                    events.add("jump")
+                }
+            }
+            3 -> {
+                b.vy += G * dt
+                b.x += b.vx * dt
+                b.footY += b.vy * dt
+                if (b.footY >= b.groundY) {
+                    b.footY = b.groundY
+                    b.vy = 0f
+                    b.vx = 0f
+                    val ws = if (rage) 11f else 9f
+                    waves.add(Wave(b.x - b.halfW, b.groundY, -ws))
+                    waves.add(Wave(b.x + b.halfW, b.groundY, ws))
+                    events.add("boom")
+                    puff(b.x, b.groundY, 18)
+                    b.state = 7
+                    b.t = if (rage) 0.45f else 0.7f
+                }
+            }
+            4 -> {
+                b.facing = if (dx < 0f) -1f else 1f
+                b.t -= dt
+                if (b.t <= 0f) {
+                    val n = if (rage || b.strong) 5 else 3
+                    val sy = b.footY - b.height * 0.7f
+                    val ty = py + h * 0.5f
+                    val base = kotlin.math.atan2(ty - sy, dx)
+                    for (i in 0 until n) {
+                        val a = base + (i - (n - 1) / 2f) * 0.22f
+                        val sp = if (rage) 10.5f else 9f
+                        blades.add(Blade(b.x + b.facing * 0.6f, sy, kotlin.math.cos(a) * sp, kotlin.math.sin(a) * sp))
+                    }
+                    events.add("blade")
+                    b.state = 7
+                    b.t = if (rage) 0.5f else 0.8f
+                }
+            }
+            5 -> {
+                b.facing = if (dx < 0f) -1f else 1f
+                b.t -= dt
+                if (b.t <= 0f) {
+                    b.state = 6
+                    b.vx = b.facing * (if (rage) 14f else 12f)
+                    events.add("rumble")
+                }
+            }
+            6 -> {
+                b.x += b.vx * dt
+                if (Random.nextFloat() < dt * 20f) puff(b.x - b.facing * 0.6f, b.footY, 1)
+                val hitWall = b.x - b.halfW <= b.arenaL || b.x + b.halfW >= b.arenaR
+                if (hitWall) {
+                    b.x = b.x.coerceIn(b.arenaL + b.halfW, b.arenaR - b.halfW)
+                    b.vx = 0f
+                    b.state = 8
+                    b.t = if (b.strong) 1.0f else 1.3f
+                    events.add("boom")
+                    puff(b.x + b.facing * b.halfW, b.footY - 1f, 12)
+                }
+            }
+            7 -> {
+                b.t -= dt
+                if (b.t <= 0f) {
+                    b.state = 1
+                    b.t = if (rage) 0.6f else 1.1f
+                }
+            }
+            8 -> {
+                b.t -= dt
+                if (b.t <= 0f) {
+                    b.state = 1
+                    b.t = 0.5f
+                }
+            }
+        }
+        b.x = b.x.coerceIn(b.arenaL + b.halfW, b.arenaR - b.halfW)
+        if (dead) return
+
+        // Tabrakan sama ninja
+        val top = b.footY - b.height
+        val overlapX = px + w > b.x - b.halfW && px < b.x + b.halfW
+        if (overlapX && py + h > top && py < b.footY) {
+            if (vy > 0f && prevBottom <= top + 0.45f) {
+                // Nginjek kepala bos
+                vy = -13f
+                airJumps = 1
+                if (b.inv <= 0f) {
+                    damageBoss(b, 2)
+                    b.inv = 0.6f
+                }
+                events.add("stomp")
+            } else {
+                hurt(b.x)
+            }
+        }
+    }
+
+    private fun damageBoss(b: Boss, dmg: Int) {
+        b.hp -= dmg
+        b.hitFlash = 0.15f
+        if (b.hp <= 0) {
+            b.hp = 0
+            b.alive = false
+            coins += 10
+            waves.clear()
+            blades.clear()
+            events.add("bossdown")
+            puff(b.x, b.footY - 1f, 30)
+            puff(b.x, b.footY - 0.3f, 20)
+        } else {
+            events.add("hit")
+        }
+    }
+
+    private fun updateWaves(dt: Float) {
+        val it = waves.iterator()
+        while (it.hasNext()) {
+            val wv = it.next()
+            wv.x += wv.vx * dt
+            wv.life -= dt
+            val b = boss
+            val out = b != null && (wv.x < b.arenaL || wv.x > b.arenaR)
+            if (wv.life <= 0f || out) {
+                it.remove()
+                continue
+            }
+            if (!dead && wv.x > px && wv.x < px + w && py + h > wv.y - 0.6f && py < wv.y) {
+                hurt(wv.x - wv.vx)
+            }
+        }
+    }
+
+    private fun updateBlades(dt: Float) {
+        val it = blades.iterator()
+        while (it.hasNext()) {
+            val bl = it.next()
+            bl.x += bl.vx * dt
+            bl.y += bl.vy * dt
+            bl.spin += dt * 20f
+            bl.life -= dt
+            if (bl.life <= 0f || solid(floor(bl.y).toInt(), floor(bl.x).toInt())) {
+                it.remove()
+                continue
+            }
+            if (!dead && bl.x > px - 0.2f && bl.x < px + w + 0.2f && bl.y > py - 0.2f && bl.y < py + h + 0.2f) {
+                hurt(bl.x - bl.vx)
+                it.remove()
+            }
         }
     }
 
@@ -779,6 +1153,11 @@ class Game(val levelIndex: Int) {
         flipT = 0f
         invT = 1f
         arrows.clear()
+        waves.clear()
+        blades.clear()
+        boss?.let { if (it.alive) it.reset() }
+        wallSide = 0
+        wallLock = 0f
         brokenUntil.clear()
         crumbleT.clear()
         for (d in droppers) {
