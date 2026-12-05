@@ -208,7 +208,7 @@ fun NinjaApp() {
             g.update(dt, input, viewW)
             for (e in g.events) {
                 sfx(e)
-                if (e == "die" || e == "hurt" || e == "boom" || e == "bossdown" || e == "bonk") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (e == "die" || e == "hurt" || e == "boom" || e == "bossdown" || e == "bonk" || e == "spring") haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
             g.events.clear()
             tick++
@@ -336,6 +336,40 @@ fun NinjaApp() {
                 ) {
                     Text("⏸", fontSize = 22.sp, color = Color.White)
                 }
+            }
+        }
+
+        // ===== Tulisan troll di tengah layar =====
+        if (screen == Screen.PLAYING || screen == Screen.PAUSED) {
+            @Suppress("UNUSED_VARIABLE")
+            val frame2 = tick
+            if (game.bannerT > 0f) {
+                Text(
+                    game.banner,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(bottom = 80.dp),
+                    style = TextStyle(
+                        color = if (game.banner.startsWith("🎉")) Color(0xFFFFD54F) else Color(0xFFFF6B6B),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 34.sp,
+                        shadow = TITLE_SHADOW
+                    )
+                )
+            }
+            if (game.confuseT > 0f) {
+                Text(
+                    "🌀 KEBALIK ${game.confuseT.toInt() + 1}",
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 100.dp),
+                    style = TextStyle(
+                        color = Color(0xFFE879F9),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 18.sp,
+                        shadow = TITLE_SHADOW
+                    )
+                )
             }
         }
 
@@ -547,10 +581,14 @@ fun MenuScreen(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 40.dp, vertical = 24.dp),
+            .padding(horizontal = 40.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())   // 20 level: bisa digeser ke bawah
+        ) {
             Text(
                 "NINJA",
                 style = TextStyle(
